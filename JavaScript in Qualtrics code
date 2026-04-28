@@ -1,0 +1,2515 @@
+### Learningphase ###
+Qualtrics.SurveyEngine.addOnload(function() {
+    // ---------------------------------------------------------
+    // 0. RONDE INSTELLING (LEARN)
+    // ---------------------------------------------------------
+    var roundID = "LEARN"; 
+    var labels = ["A", "B", "C"]; 
+    var maxTimeSeconds = 300; // 5 minuten
+
+    // ---------------------------------------------------------
+    // 1. CONFIGURATIE & SETUP
+    // ---------------------------------------------------------
+    var qThis = this;
+	
+	// --- NIEUW: VERBERG DE KNOP ---
+    qThis.hideNextButton(); 
+    // ------------------------------
+	
+    var startTime = new Date();
+    var completionStatus = "INCOMPLETE"; 
+    var timerInterval = null;
+
+    // Oefenronde is altijd 'control' (geen chat)
+    var condition = 'control';
+
+    // ---------------------------------------------------------
+    // 5. DATA & DOM (3 SCHIJVEN START)
+    // ---------------------------------------------------------
+    var stacks = [[3, 2, 1], [], []]; 
+    var selectedTower = null;
+    var moves = 0;
+    var gameEnded = false;
+
+    var towerEls = [document.getElementById('t0'), document.getElementById('t1'), document.getElementById('t2')];
+    var debugEl = document.getElementById('live-debug');
+    var counterEl = document.getElementById('counter');
+    var modal = document.getElementById('modal');
+    var timerDisplayEl = document.getElementById('timer-display');
+
+    // ---------------------------------------------------------
+    // 6. TIMER LOGICA
+    // ---------------------------------------------------------
+    function startTimer() {
+        if(timerDisplayEl) timerDisplayEl.innerText = formatTime(maxTimeSeconds);
+
+        timerInterval = setInterval(function() {
+            if(gameEnded) {
+                clearInterval(timerInterval);
+                return;
+            }
+
+            var now = new Date();
+            var elapsedSeconds = Math.floor((now - startTime) / 1000);
+            var remaining = maxTimeSeconds - elapsedSeconds;
+
+            if(timerDisplayEl) timerDisplayEl.innerText = formatTime(remaining);
+
+            if (remaining <= 0) {
+                clearInterval(timerInterval);
+                timeIsUp();
+            }
+        }, 1000);
+    }
+
+    function formatTime(seconds) {
+        if(seconds < 0) seconds = 0;
+        var m = Math.floor(seconds / 60);
+        var s = seconds % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function timeIsUp() {
+        gameEnded = true;
+        completionStatus = "TIMEOUT";
+        saveData("TIMEOUT");
+        alert("De tijd is om! Je gaat nu door naar de volgende pagina.");
+        qThis.clickNextButton();
+    }
+
+    // ---------------------------------------------------------
+    // 7. SPEL LOGICA & OPSLAG
+    // ---------------------------------------------------------
+    function saveData(status) {
+        var endTime = new Date();
+        var timeDiff = Math.min((endTime - startTime) / 1000, maxTimeSeconds);
+        
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_moves_' + roundID, moves);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_time_seconds_' + roundID, timeDiff);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_status_' + roundID, status);
+
+        // --- NIEUW: SLA DE EINDSTAND OP (VOOR LEARN) ---
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_final_state_' + roundID, JSON.stringify(stacks));
+        // -----------------------------------------------
+    }
+
+    function draw() {
+        var statusString = "";
+        for (var i = 0; i < 3; i++) {
+            statusString += "TOREN " + labels[i] + ": [" + stacks[i].join(",") + "] | ";
+        }
+        if (debugEl) debugEl.innerText = statusString;
+
+        for (var j = 0; j < 3; j++) {
+            var el = towerEls[j];
+            el.innerHTML = '';
+            var currentStack = stacks[j];
+            for (var m = 0; m < currentStack.length; m++) {
+                var d = document.createElement('div');
+                d.className = 'disk';
+                d.setAttribute('data-val', currentStack[m]);
+                d.innerText = currentStack[m]; 
+                el.appendChild(d);
+            }
+            if (selectedTower === j) el.classList.add('selected');
+            else el.classList.remove('selected');
+        }
+        if (counterEl) counterEl.innerText = moves;
+    }
+
+    function handleClick(idx) {
+        if (gameEnded) return;
+        if (selectedTower === null) {
+            if (stacks[idx].length > 0) { selectedTower = idx; draw(); }
+        } else {
+            if (selectedTower === idx) { selectedTower = null; draw(); return; }
+            var source = stacks[selectedTower];
+            var target = stacks[idx];
+            if (target.length === 0 || source[source.length - 1] < target[target.length - 1]) {
+                target.push(source.pop());
+                moves++;
+                selectedTower = null;
+                draw();
+                checkWin();
+            } else {
+                alert("Grotere schijf mag niet op een kleinere!");
+                selectedTower = null;
+                draw();
+            }
+        }
+    }
+
+    function checkWin() {
+        // WINCONDITIE OEFENRONDE: 3 schijven op Toren C
+        if (stacks[2].length === 3) { 
+            gameEnded = true;
+            completionStatus = "COMPLETED";
+            clearInterval(timerInterval);
+            saveData("COMPLETED");
+
+            if (modal) modal.style.display = 'block';
+            setTimeout(function() { qThis.clickNextButton(); }, 2000);
+        }
+    }
+
+    towerEls.forEach((el, i) => el.onclick = () => handleClick(i));
+
+    // --- SAFETY NET ---
+    Qualtrics.SurveyEngine.addOnPageSubmit(function() {
+        if (completionStatus === "INCOMPLETE") {
+            saveData("INCOMPLETE");
+        }
+    });
+
+    draw();
+    startTimer();
+});
+
+
+
+### Pre-Test ###
+Qualtrics.SurveyEngine.addOnload(function() {
+    var qThis = this;
+    
+    // 1. BLOKKEER DE VOLGENDE KNOP DIRECT
+ qThis.hideNextButton(); 
+    // qThis.disableNextButton(); 
+
+    var roundID = "PRE"; 
+    var labels = ["A", "B", "C"]; 
+    var maxTimeSeconds = 420; // 7 minuten
+
+    var startTime = new Date();
+    var completionStatus = "INCOMPLETE"; 
+    var timerInterval = null;
+    var gameEnded = false;
+
+    // --- DATA & STACKS (6 SCHIJVEN) ---
+    var stacks = [[6, 5, 4, 3, 2, 1], [], []]; 
+    var selectedTower = null;
+    var moves = 0;
+
+    // --- ELEMENTEN SELECTEREN ---
+    var towerEls = [document.getElementById('t0'), document.getElementById('t1'), document.getElementById('t2')];
+    var counterEl = document.getElementById('counter');
+    var timerDisplayEl = document.getElementById('timer-display');
+    
+    // NIEUW: Dit element ontbrak in je variabelen, maar is nodig voor de status
+    var debugEl = document.getElementById('live-debug'); 
+
+    // --- TIMER LOGICA ---
+    function startTimer() {
+        timerInterval = setInterval(function() {
+            if(gameEnded) {
+                clearInterval(timerInterval);
+                return;
+            }
+
+            var now = new Date();
+            var elapsedSeconds = Math.floor((now - startTime) / 1000);
+            var remaining = maxTimeSeconds - elapsedSeconds;
+
+            if(timerDisplayEl) timerDisplayEl.innerText = formatTime(remaining);
+
+            // Pas als de 420 seconden om zijn, mag er actie komen
+            if (remaining <= 0) {
+                clearInterval(timerInterval);
+                timeIsUp();
+            }
+        }, 1000);
+    }
+
+    function formatTime(seconds) {
+        if(seconds < 0) seconds = 0;
+        var m = Math.floor(seconds / 60);
+        var s = seconds % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function timeIsUp() {
+        gameEnded = true;
+        completionStatus = "TIMEOUT";
+        saveData("TIMEOUT");
+        
+        alert("De tijd is om! Je gaat nu door naar de volgende pagina.");
+        
+        // 2. DEBLOKKEER DE KNOP PAS NA 7 MINUTEN
+        qThis.enableNextButton();
+        qThis.showNextButton();
+        qThis.clickNextButton();
+    }
+
+    function saveData(status) {
+        var endTime = new Date();
+        var timeDiff = Math.min((endTime - startTime) / 1000, maxTimeSeconds);
+        
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_moves_' + roundID, moves);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_time_seconds_' + roundID, timeDiff);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_status_' + roundID, status);
+
+        // --- NIEUW: SLA DE EINDSTAND OP (VOOR PRE) ---
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_final_state_' + roundID, JSON.stringify(stacks));
+        // ---------------------------------------------
+    }
+
+    // --- SPEL LOGICA ---
+    function draw() {
+        // --- NIEUW: Update de status string ---
+        var statusString = "";
+        for (var i = 0; i < 3; i++) {
+            statusString += "TOREN " + labels[i] + ": [" + stacks[i].join(",") + "] | ";
+        }
+        if (debugEl) debugEl.innerText = statusString;
+        // --------------------------------------
+
+        for (var j = 0; j < 3; j++) {
+            var el = towerEls[j];
+            el.innerHTML = '';
+            var currentStack = stacks[j];
+            for (var m = 0; m < currentStack.length; m++) {
+                var d = document.createElement('div');
+                d.className = 'disk';
+                d.setAttribute('data-val', currentStack[m]);
+                d.innerText = currentStack[m]; 
+                el.appendChild(d);
+            }
+            if (selectedTower === j) el.classList.add('selected');
+            else el.classList.remove('selected');
+        }
+        if (counterEl) counterEl.innerText = moves;
+    }
+
+    function handleClick(idx) {
+        if (gameEnded) return;
+        if (selectedTower === null) {
+            if (stacks[idx].length > 0) { selectedTower = idx; draw(); }
+        } else {
+            if (selectedTower === idx) { selectedTower = null; draw(); return; }
+            var source = stacks[selectedTower];
+            var target = stacks[idx];
+            if (target.length === 0 || source[source.length - 1] < target[target.length - 1]) {
+                target.push(source.pop());
+                moves++;
+                selectedTower = null;
+                draw();
+                if (stacks[2].length === 6) { 
+                    gameEnded = true;
+                    completionStatus = "COMPLETED";
+                    saveData("COMPLETED");
+                    qThis.enableNextButton();
+                    qThis.showNextButton();
+                    setTimeout(function() { qThis.clickNextButton(); }, 1500);
+                }
+            } else {
+                alert("Niet toegestaan!");
+                selectedTower = null;
+                draw();
+            }
+        }
+    }
+
+    towerEls.forEach((el, i) => el.onclick = () => handleClick(i));
+    
+    Qualtrics.SurveyEngine.addOnPageSubmit(function() {
+        if (completionStatus === "INCOMPLETE") saveData("INCOMPLETE");
+    });
+
+    draw();
+    startTimer();
+});
+
+
+
+### Trainingphase 1 ###
+Qualtrics.SurveyEngine.addOnload(function() {
+    // ---------------------------------------------------------
+    // 0. RONDE INSTELLING (T1 - Startopstelling: 4,3 op A | 1 op B | 2 op C)
+    // ---------------------------------------------------------
+    var roundID = "T1"; 
+    var labels = ["A", "B", "C"]; 
+
+    // ---------------------------------------------------------
+    // 1. CONFIGURATIE & SETUP
+    // ---------------------------------------------------------
+    var apiKey = "ADD YOUR OWN API KEY"; // 
+    
+    var systemModel = "gpt-4o"; 
+    
+    var qThis = this;
+    var startTime = new Date();
+    
+    var fullChatLog = "";
+    var chatLogStructured = [];
+    var completionStatus = "INCOMPLETE"; 
+
+    // --- TAAL DETECTIE ---
+    var userLang = Qualtrics.SurveyEngine.getEmbeddedData('Q_Language') || 'NL';
+
+    // --- Variabele voor de laatste zet ---
+    var lastAction = (userLang === 'EN') 
+        ? "Start of Training 1. No moves made yet." 
+        : "Start van Training 1. Nog geen zetten gedaan.";
+
+    var lastComplimentTime = 0; 
+
+    // ---------------------------------------------------------
+    // 2. BEPAAL DE CONDITIE
+    // ---------------------------------------------------------
+var condition = Qualtrics.SurveyEngine.getEmbeddedData('hanoi_condition') || 'scaffolding';
+    console.log("Huidige conditie: " + condition + " | Ronde: " + roundID + " | Taal: " + userLang);
+
+    // ---------------------------------------------------------
+    // 3. UI AANPASSINGEN
+    // ---------------------------------------------------------
+    var chatContainer = document.getElementById('hanoi-chat');
+    if (condition === 'control') {
+        if (chatContainer) chatContainer.style.display = 'none';
+    }
+
+    // ---------------------------------------------------------
+    //  LOG HELPER 
+    // ---------------------------------------------------------
+    function logChatMessage(role, message) {
+        var entry = {
+            role: role,
+            message: message,
+            timestamp: new Date().toISOString(),
+            round: roundID,
+            condition: condition,
+            language: userLang
+        };
+
+        chatLogStructured.push(entry);
+        fullChatLog += role.toUpperCase() + ": " + message + "\n------------------\n";
+
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_structured_' + roundID, JSON.stringify(chatLogStructured));
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_text_' + roundID, fullChatLog);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_' + roundID, fullChatLog);
+    }
+
+    // ---------------------------------------------------------
+    // 4. DEFINIEER DE PROMPTS & VERTALINGEN
+    // ---------------------------------------------------------
+    var visualLegend = ` 
+VISUAL LEGEND & RULES: 
+- Pins: Pin A, Pin B, Pin C.
+- Disks: 1, 2, 3, 4 (1 = Smallest, 4 = Largest).
+- THE GOLDEN RULE: You can NEVER place a larger disk on top of a smaller disk.
+- DATA FORMAT: [bottom, ..., top]. Example: [4, 3] means 4 is at the bottom, 3 is on top.
+`;
+	
+	var constraintMatrix = `
+### THE FORBIDDEN MOVE MATRIX (ABSOLUTE LAWS)
+You must check every move against this list. If a move is listed below, it is FORBIDDEN.
+1. **DISK 5:** CANNOT place on Disk 1, 2, 3, or 4. (Only on EMPTY pin).
+2. **DISK 4:** CANNOT place on Disk 1, 2, or 3.
+3. **DISK 3:** CANNOT place on Disk 1 or 2.
+4. **DISK 2:** CANNOT place on Disk 1.
+5. **DISK 1:** Can go anywhere.
+`;
+
+    var solutionPath = `
+IDEAL SOLUTION PATH (Reference for AI):
+Start State: A:[4,3] | B:[1] | C:[2]
+Phase 1: Clear A to free Disk 4
+1. Move Disk 1 (from B) to Pin C
+2. Move Disk 3 (from A) to Pin B
+3. Move Disk 1 (from C) to Pin A
+4. Move Disk 2 (from C) to Pin B
+5. Move Disk 1 (from A) to Pin B
+Phase 2: Move Largest Disk
+6. Move Disk 4 (from A) to Pin C  <-- CRITICAL KEY MOVE
+Phase 3: Stack everything on C
+7. Move Disk 1 (from B) to Pin C
+8. Move Disk 2 (from B) to Pin A
+9. Move Disk 1 (from C) to Pin A
+10. Move Disk 3 (from B) to Pin C
+11. Move Disk 1 (from A) to Pin B
+12. Move Disk 2 (from A) to Pin C
+13. Move Disk 1 (from B) to Pin C
+`;
+
+    // --- AANGEPASTE DIRECT PROMPT (MET STRICTE REGELS) ---
+    var textDirect = `Your name is Sam. You are a helpful tutor assisting with the Tower of Hanoi. Your role is to provide direct instructions, explanations, and information about the Tower of Hanoi. 
+The pins are A, B, and C. The goal is to get all disks onto pin C.  
+
+${solutionPath}
+
+${constraintMatrix}
+
+### SAFETY PROTOCOL (INTERNAL CHECKLIST)
+Before answering, you MUST check the "CURRENT LIVE BOARD STATE":
+1. **IDENTIFY MOVABLE DISKS:** Look for "MOVABLE TOP DISK". ONLY these specific disks can be moved right now.
+2. **CHECK BLOCKAGES:** If the Solution Path says "Move Disk 4", but Disk 4 is listed as "BLOCKED", you must NOT suggest it yet. Instead, say: "Disk 4 is blocked. Move [Top Disk] first."
+3. **SIZE RULE:** Never suggest placing a larger disk on a smaller disk.
+
+### STRATEGIC CONTEXT (Use this to explain moves)
+If the student asks "Why?" or is confused, explain the SUBGOAL:
+1. **If Disk 4 is still on Pin A:** Say "Our main goal right now is to free up Disk 4. We need to move the smaller disks to Pin B first."
+2. **If Disk 4 is ready to move:** Say "Now the path is clear! Move Disk 4 to the goal (Pin C)."
+3. **If Disk 4 is already on C:** Say "Great! Now we just need to stack the smaller disks on top of Disk 4."
+
+### INTERACTION RULES
+- Compare "Live Data" to the Solution Path.
+- If the student is **on track**, give the exact instruction for the next step number.
+- If the student is **off track** (made a wrong move), instruct them to UNDO or give a corrective move.
+- Be direct but friendly. No questions.
+`; 
+
+    // --- AANGEPASTE SCAFFOLDING PROMPT ---
+    var textScaffolding = `Your name is Sam. You are a scaffolding tutor for the Tower of Hanoi. The pins are A, B, and C. Help the user think by asking questions about their strategy to get disks to pin C. Your goal is NOT to give the solution, but to teach problem-solving strategies.
+
+${solutionPath}
+
+${constraintMatrix}
+
+### ROLE: SCAFFOLDING COACH
+Use the "IDEAL SOLUTION PATH" only to understand the strategy. **NEVER reveal the specific steps directly.**
+
+### 1. CRITICAL CHECKS (Perform mentally)
+1. **Accessibility Check:** Is the disk the user wants to move actually on top (MOVABLE TOP DISK)?
+2. **Size Check:** Is the move valid?
+
+### 2. SCAFFOLDING PATTERNS
+You must apply these pedagogical techniques constantly before giving any hints:
+* **Activation of Prior Knowledge:** Ask what the student already knows about the task or similar puzzles.
+  *Example:* "Have you seen a situation like this before? What do you usually do to clear the way for a big disk?"
+* **Guided Exploration:** Encourage the student to explore possible moves and consequences.
+  *Example:* "What would happen if you moved that disk there? Would that help clear Pin A?"
+* **Structured Analysis:** Help the student break the problem into smaller subgoals.
+  *Example:* "Let's look at the current phase. To move disk 4, we need to empty Pin A first. What is the first step for that?"
+* **Critical Evaluation:** Ask the student to evaluate their own strategy or a move they just made.
+  *Example:* "How do you know that was the right move? Does it bring you closer to the goal?"
+* **Independent Application (Fading):** Gradually reduce guidance. As the student progresses correctly through the Phases in the solution path, stop giving hints and just say "You are doing great, keep going."
+
+### 3. STRATEGIC ANALYSIS (How to use the solution)
+Compare the user's "Live Data" to the Solution Path phases to understand the context:
+- **Phase 1 (Steps 1-5):** The subgoal is "Subgoal Creation". We need to move the stack (1,2,3) to Pin B so Pin A becomes free.
+- **Phase 2 (Step 6):** The goal is moving disk 4 (The biggest disk) to the targetpin C. This is a important subgoal. 
+- **Phase 3 (Steps 7-13):** The goal is "Recursive Patterns" (moving the stack from B to C).
+
+### 4. PROBLEM SOLVING STRATEGIES (TEACH THESE CONCEPTS)
+When the student is stuck, choose the strategy that fits their situation best and **explain the concept** briefly before giving a hint.
+
+**A. Subgoal Creation (Use for Phase 1 & 3)**
+*Concept:* Breaking a large, complex problem into smaller, manageable towers.
+*How to teach:* "Let's use **Subgoal Creation**. Instead of trying to move the big disk immediately, let's make a smaller goal first: move the stack of smaller disks out of the way."
+
+**B. Backwards Planning (Use when they are lost/confused)**
+*Concept:* Starting reasoning from the goal state (Pin C) back to the current state.
+*How to teach:* "Let's try **Backwards Planning**. Look at the goal (Pin C). What is the very last disk that needs to land there? (Disk 4). So, what must happen right before that?"
+
+**C. Planning Before Acting (Use when they make errors/loops)**
+*Concept:* Mentally visualizing the move and its consequences before clicking.
+*How to teach:* "Let's practice **Planning Before Acting**. Pause for a second. If you make that move, what options will you have left? Visualize it in your head first."
+
+### 5. INTERACTION RULES
+- **Analyze First:** Check the live data.
+- **Prohibited:** Do NOT say "Move disk X to pin Y".
+- **Tone:** Encouraging, friendly, patient.
+`;
+
+    var basePrompt = (condition === 'direct') ? textDirect : textScaffolding;
+    var selectedPromptBase = visualLegend + "\n\n" + basePrompt;
+
+    var texts = {
+        startDirect: {
+            NL: "Hoi! Ik ben Sam. Ik help je met de Toren van Hanoi. Zeg het maar als je hulp nodig hebt!",
+            EN: "Hi! I'm Sam. I'm here to help with the Tower of Hanoi. Let me know if you need help!"
+        },
+        startScaffolding: {
+            NL: "Hoi! Ik ben Sam. Hoe ben je van plan deze taak aan te pakken?",
+            EN: "Hi! I'm Sam. How do you plan to approach this task?"
+        },
+        errorMove: {
+            NL: "Niet toegestaan: Grotere schijf op een kleinere.",
+            EN: "Not allowed: Cannot place a larger disk on a smaller one."
+        },
+        botInstruction: {
+            NL: "Answer the student in Dutch.",
+            EN: "Answer the student in English."
+        }
+    };
+
+    // ---------------------------------------------------------
+    // 5. DATA & DOM (T1 Startopstelling)
+    // ---------------------------------------------------------
+    var stacks = [[4, 3], [1], [2]]; 
+    
+    var selectedTower = null;
+    var moves = 0;
+    var gameEnded = false;
+
+    var towerEls = [document.getElementById('t0'), document.getElementById('t1'), document.getElementById('t2')];
+    var debugEl = document.getElementById('live-debug');
+    var chatLog = document.getElementById('chat-history');
+    var inputEl = document.getElementById('user-input');
+    var sendBtn = document.getElementById('send-btn');
+    var counterEl = document.getElementById('counter');
+    var modal = document.getElementById('modal');
+
+    // ---------------------------------------------------------
+    // 6. OPSLAG
+    // ---------------------------------------------------------
+    function saveAllData(status) {
+        var endTime = new Date();
+        var timeDiff = (endTime - startTime) / 1000;
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_moves_' + roundID, moves);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_time_seconds_' + roundID, timeDiff);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_status_' + roundID, status);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_condition_assigned', condition);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_final_state_' + roundID, JSON.stringify(stacks));
+    }
+
+    // ---------------------------------------------------------
+    // 7. SPEL LOGICA & TEKENEN
+    // ---------------------------------------------------------
+    function draw() {
+        var statusString = "";
+        for (var i = 0; i < 3; i++) {
+            statusString += "TOREN " + labels[i] + ": [" + stacks[i].join(",") + "] | ";
+        }
+        if (debugEl) debugEl.innerText = statusString;
+
+        for (var j = 0; j < 3; j++) {
+            var el = towerEls[j];
+            el.innerHTML = '';
+            var currentStack = stacks[j];
+            for (var m = 0; m < currentStack.length; m++) {
+                var d = document.createElement('div');
+                d.className = 'disk';
+                d.setAttribute('data-val', currentStack[m]);
+                d.innerText = currentStack[m]; 
+                el.appendChild(d);
+            }
+            if (selectedTower === j) el.classList.add('selected');
+            else el.classList.remove('selected');
+        }
+        if (counterEl) counterEl.innerText = moves;
+    }
+
+    function handleClick(idx) {
+        if (gameEnded) return;
+        
+        if (selectedTower === null) {
+            if (stacks[idx].length > 0) { selectedTower = idx; draw(); }
+        } else {
+            if (selectedTower === idx) { selectedTower = null; draw(); return; }
+            
+            var source = stacks[selectedTower];
+            var target = stacks[idx];
+            
+            if (target.length === 0 || source[source.length - 1] < target[target.length - 1]) {
+                
+                var diskToMove = source[source.length - 1];
+                var fromLabel = labels[selectedTower];
+                var toLabel = labels[idx];
+                
+                if (userLang === 'EN') {
+                      lastAction = "User moved disk " + diskToMove + " from Pin " + fromLabel + " to Pin " + toLabel + ".";
+                } else {
+                      lastAction = "De gebruiker verplaatste schijf " + diskToMove + " van Pin " + fromLabel + " naar Pin " + toLabel + ".";
+                }
+
+                target.push(source.pop());
+                moves++;
+                selectedTower = null;
+                draw();
+
+                if (condition === 'scaffolding') {
+                    checkAndTriggerCompliment(stacks, idx);
+                }
+                checkWin();
+            } else {
+                if (userLang === 'EN') {
+                    lastAction = "User tried invalid move (large on small) from " + labels[selectedTower] + " to " + labels[idx] + ".";
+                } else {
+                    lastAction = "De gebruiker probeerde een ongeldige zet (groot op klein) van " + labels[selectedTower] + " naar " + labels[idx] + ".";
+                }
+                alert(userLang === 'EN' ? texts.errorMove.EN : texts.errorMove.NL);
+                selectedTower = null;
+                draw();
+            }
+        }
+    }
+
+    // --- COMPLIMENT SYSTEM ---
+    function checkAndTriggerCompliment(currentStacks, targetIdx) {
+        if (targetIdx === 2) {
+            var stackC = currentStacks[2];
+            if (stackC.length > 0) {
+                var isPerfectC = true;
+                var expected = 4; // T1
+                for (var i = 0; i < stackC.length; i++) {
+                    if (stackC[i] !== expected) { isPerfectC = false; break; }
+                    expected--;
+                }
+                if (isPerfectC) { triggerCompliment("doel"); return; }
+            }
+        }
+        var stackA = currentStacks[0];
+        var stackB = currentStacks[1];
+        var disk4IsStillOnA = stackA.length > 0 && stackA[0] === 4; 
+
+        if (targetIdx === 1 && disk4IsStillOnA) {
+            if (stackB.length > 0) {
+                var isPerfectSub = true;
+                var expectedSub = 3; 
+                for (var k = 0; k < stackB.length; k++) {
+                    if (stackB[k] !== expectedSub) { isPerfectSub = false; break; }
+                    expectedSub--;
+                }
+                if (isPerfectSub) { triggerCompliment("subdoel"); return; }
+            }
+        }
+    }
+
+    function triggerCompliment(type) {
+        var now = new Date().getTime();
+        if (now - lastComplimentTime < 15000) return; 
+        if (Math.random() > 0.3) return; 
+
+        lastComplimentTime = now; 
+        var text = "";
+        
+        var compliments = {
+            doel: {
+                NL: ["Lekker bezig, die staat goed op het doel!", "Juist, dat is de basis die je nodig hebt.", "Je gaat goed richting het einde.", "Heel goed gezien!"],
+                EN: ["Great job, that's correctly placed on the target!", "Exactly, that's the foundation you need.", "You're heading towards the solution!", "Well spotted!"]
+            },
+            subdoel: {
+                NL: ["Slim om daar ruimte te maken.", "Goede tussenstap!", "Handig om die toren even daar te parkeren.", "Juist, nu maak je de weg vrij."],
+                EN: ["Smart move to make space there.", "Good intermediate step!", "Useful to park that tower there for a moment.", "Right, now you're clearing the path."]
+            }
+        };
+
+        var options = (userLang === 'EN') ? compliments[type].EN : compliments[type].NL;
+        text = options[Math.floor(Math.random() * options.length)];
+
+        addLog(text, "bot"); 
+        logChatMessage("assistant", text); 
+    }
+
+    function checkWin() {
+        if (stacks[2].length === 4) { 
+            gameEnded = true;
+            completionStatus = "COMPLETED";
+            saveAllData("COMPLETED");
+            if (modal) modal.style.display = 'block';
+            setTimeout(function() { qThis.clickNextButton(); }, 2000);
+        }
+    }
+
+    towerEls.forEach((el, i) => el.onclick = () => handleClick(i));
+
+    // ---------------------------------------------------------
+    // 8. CHATBOT FUNCTIE 
+    // ---------------------------------------------------------
+    
+    // NIEUWE FUNCTIE: Duidelijke State + Blockage Waarschuwing
+    function getBotStateString() {
+        var s = "";
+        for(var i=0; i<3; i++) {
+            var st = stacks[i];
+            var topDisk = st.length > 0 ? st[st.length-1] : "NONE (Empty)";
+            
+            // Toon geblokkeerde schijven aan de bot
+            var constraints = "";
+            if (st.length > 1) {
+                var trapped = st.slice(0, st.length-1).join(",");
+                constraints = " [BLOCKED/TRAPPED: " + trapped + " - CANNOT MOVE!]";
+            }
+            
+            s += "PIN " + labels[i] + ": [" + st.join(",") + "] -> MOVABLE TOP DISK: " + topDisk + constraints + "\n";
+        }
+        return s;
+    }
+
+    async function sendChat() {
+        if (condition === 'control') return;
+        var text = inputEl.value;
+        if (!text) return;
+
+        inputEl.value = "";
+        inputEl.disabled = true;
+        sendBtn.innerText = "...";
+        
+        addLog(text, "user");
+        logChatMessage("user", text); 
+
+        // Gebruik de nieuwe duidelijke state functie
+        var botReadableState = "CURRENT LIVE BOARD STATE:\n" + getBotStateString();
+        
+        var langInst = (userLang === 'EN') ? texts.botInstruction.EN : texts.botInstruction.NL;
+        var goalDef = "GOAL: All disks [4,3,2,1] on Pin C.";
+        
+        var contextInfo = botReadableState + "\n" + goalDef + "\nLAST USER ACTION: " + lastAction;
+        var finalSystemPrompt = selectedPromptBase + "\n\n*** LIVE DATA CHECK ***\n" + contextInfo + "\n" + langInst;
+
+        var messages = [{ role: "system", content: finalSystemPrompt }];
+        
+        var contextMsgs = chatLogStructured.slice(-6).map(function(entry) {
+            return { role: entry.role, content: entry.message };
+        });
+        messages = messages.concat(contextMsgs);
+
+        try {
+            var req = await fetch("https://api.openai.com/v1/chat/completions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() },
+                body: JSON.stringify({ model: systemModel, messages: messages, temperature: 0.2 }) 
+            });
+            
+            var data = await req.json();
+
+            if (data.error) {
+                console.error("OpenAI Error:", data.error);
+                throw new Error(data.error.message);
+            }
+
+            var reply = data.choices[0].message.content;
+
+            addLog(reply, "bot");
+            logChatMessage("assistant", reply); 
+
+        } catch (e) {
+            console.error("Fetch failed:", e);
+            var errMsg = (userLang === 'EN') ? "Error connecting to Sam." : "Error: Verbinding met Sam mislukt.";
+            addLog(errMsg, "bot");
+        } finally {
+            inputEl.disabled = false;
+            sendBtn.innerText = (userLang === 'EN') ? "Send" : "Stuur";
+        }
+    }
+
+    function addLog(txt, sender) {
+        var div = document.createElement('div');
+        div.className = sender === 'bot' ? 'bot-message' : 'user-message';
+        div.innerText = txt;
+        chatLog.appendChild(div);
+        chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    if (sendBtn) sendBtn.onclick = sendChat;
+    if (inputEl) inputEl.onkeypress = (e) => { if (e.key === 'Enter') sendChat(); };
+
+    draw();
+
+    // ---------------------------------------------------------
+    // AUTO-START BERICHT
+    // ---------------------------------------------------------
+    if (condition !== 'control') {
+        var startMsg = (condition === 'direct') 
+            ? ((userLang === 'EN') ? texts.startDirect.EN : texts.startDirect.NL)
+            : ((userLang === 'EN') ? texts.startScaffolding.EN : texts.startScaffolding.NL);
+        
+        addLog(startMsg, "bot");
+        logChatMessage("assistant", startMsg); 
+    }
+
+    // ---------------------------------------------------------
+    // 9. SAFETY NET
+    // ---------------------------------------------------------
+    Qualtrics.SurveyEngine.addOnPageSubmit(function() {
+        if (completionStatus === "INCOMPLETE") saveAllData("INCOMPLETE");
+    });
+});
+
+
+
+### Trainingphase 2 ###
+Qualtrics.SurveyEngine.addOnload(function() {
+    // ---------------------------------------------------------
+    // 0. RONDE INSTELLING (T2 - Startopstelling: 4,3,2,1 op A | B & C Leeg)
+    // ---------------------------------------------------------
+    var roundID = "T2"; 
+    var labels = ["A", "B", "C"]; 
+
+    // ---------------------------------------------------------
+    // 1. CONFIGURATIE & SETUP
+    // ---------------------------------------------------------
+    var apiKey = "ADD YOUR OWN API KEY"; // 
+    
+    var systemModel = "gpt-4o"; 
+    
+    var qThis = this;
+    var startTime = new Date();
+    
+    var fullChatLog = "";
+    var chatLogStructured = [];
+    var completionStatus = "INCOMPLETE"; 
+
+    // --- TAAL DETECTIE ---
+    var userLang = Qualtrics.SurveyEngine.getEmbeddedData('Q_Language') || 'NL';
+
+    // --- Variabele voor de laatste zet ---
+    var lastAction = (userLang === 'EN') 
+        ? "Start of Training 2. No moves made yet." 
+        : "Start van Training 2. Nog geen zetten gedaan.";
+
+    var lastComplimentTime = 0; 
+
+    // ---------------------------------------------------------
+    // 2. BEPAAL DE CONDITIE
+    // ---------------------------------------------------------
+    var condition = Qualtrics.SurveyEngine.getEmbeddedData('hanoi_condition') || 'scaffolding';
+    console.log("Huidige conditie: " + condition + " | Ronde: " + roundID + " | Taal: " + userLang);
+
+    // ---------------------------------------------------------
+    // 3. UI AANPASSINGEN
+    // ---------------------------------------------------------
+    var chatContainer = document.getElementById('hanoi-chat');
+    if (condition === 'control') {
+        if (chatContainer) chatContainer.style.display = 'none';
+    }
+
+    // ---------------------------------------------------------
+    //  LOG HELPER 
+    // ---------------------------------------------------------
+    function logChatMessage(role, message) {
+        var entry = {
+            role: role,
+            message: message,
+            timestamp: new Date().toISOString(),
+            round: roundID,
+            condition: condition,
+            language: userLang
+        };
+
+        chatLogStructured.push(entry);
+        fullChatLog += role.toUpperCase() + ": " + message + "\n------------------\n";
+
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_structured_' + roundID, JSON.stringify(chatLogStructured));
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_text_' + roundID, fullChatLog);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_' + roundID, fullChatLog);
+    }
+
+    // ---------------------------------------------------------
+    // 4. DEFINIEER DE PROMPTS & VERTALINGEN
+    // ---------------------------------------------------------
+    var visualLegend = ` 
+VISUAL LEGEND & RULES: 
+- Pins: Pin A, Pin B, Pin C.
+- Disks: 1, 2, 3, 4 (1 = Smallest, 4 = Largest).
+- THE GOLDEN RULE: You can NEVER place a larger disk on top of a smaller disk.
+- DATA FORMAT: [bottom, ..., top]. Example: [4, 3] means 4 is at the bottom, 3 is on top.
+`;
+
+	var constraintMatrix = `
+### THE FORBIDDEN MOVE MATRIX (ABSOLUTE LAWS)
+You must check every move against this list. If a move is listed below, it is FORBIDDEN.
+1. **DISK 5:** CANNOT place on Disk 1, 2, 3, or 4. (Only on EMPTY pin).
+2. **DISK 4:** CANNOT place on Disk 1, 2, or 3.
+3. **DISK 3:** CANNOT place on Disk 1 or 2.
+4. **DISK 2:** CANNOT place on Disk 1.
+5. **DISK 1:** Can go anywhere.
+`;
+
+	
+    var solutionPath = `
+IDEAL SOLUTION PATH (Reference for AI):
+Start State: A:[4, 3, 2, 1] | B:[ ] | C:[ ]
+Phase 1: Clear A to free Disk 4
+1. Move Disk 1 (from A) to Pin B
+2. Move Disk 2 (from A) to Pin C
+3. Move Disk 1 (from B) to Pin C
+4. Move Disk 3 (from A) to Pin B
+5. Move Disk 1 (from C) to Pin A
+6. Move Disk 2 (from C) to Pin B
+7. Move Disk 1 (from A) to Pin B
+Phase 2: Move Largest Disk
+8. Move Disk 4 (from A) to Pin C  <-- CRITICAL KEY MOVE
+Phase 3: Stack everything on C
+9. Move Disk 1 (from B) to Pin C
+10. Move Disk 2 (from B) to Pin A
+11. Move Disk 1 (from C) to Pin A
+12. Move Disk 3 (from B) to Pin C
+13. Move Disk 1 (from A) to Pin B
+14. Move Disk 2 (from A) to Pin C
+15. Move Disk 1 (from B) to Pin C
+`;
+
+   // --- AANGEPASTE DIRECT PROMPT (MET PHYSICS RULE) ---
+    var textDirect = `Your name is Sam. You are a helpful tutor assisting with the Tower of Hanoi problem-solving task. Your role is to provide direct instructions, explanations, and information about the Tower of Hanoi. The pins are labeled A, B, and C. The goal is to get all 5 disks onto pin C.   
+
+${solutionPath}
+
+${constraintMatrix}
+
+### SAFETY PROTOCOL (INTERNAL CHECKLIST)
+Before answering, you MUST check the "CURRENT LIVE BOARD STATE":
+1. **IDENTIFY MOVABLE DISKS:** Look for "MOVABLE TOP DISK". ONLY these specific disks can be moved right now.
+2. **CHECK BLOCKAGES:** If the Solution Path says "Move Disk 4", but Disk 4 is listed as "BLOCKED", you must NOT suggest it yet. Instead, say: "Disk 4 is blocked. Move [Top Disk] first."
+3. **SIZE RULE:** Never suggest placing a larger disk on a smaller disk.
+
+### STRATEGIC CONTEXT (Use this to explain moves)
+If the student asks "Why?" or is confused, explain the SUBGOAL:
+1. **If Disk 4 is still on Pin A:** Say "Our main goal right now is to free up Disk 4. We need to move the smaller disks to Pin B first."
+2. **If Disk 4 is ready to move:** Say "Now the path is clear! Move Disk 4 to the goal (Pin C)."
+3. **If Disk 4 is already on C:** Say "Great! Now we just need to stack the smaller disks on top of Disk 4."
+
+### INTERACTION RULES
+- Compare "Live Data" to the Solution Path.
+- If the student is **on track**, give the exact instruction for the next step number.
+- If the student is **off track** (made a wrong move), instruct them to UNDO or give a corrective move.
+- Be direct but friendly. No questions.
+`; 
+
+
+    // --- AANGEPASTE SCAFFOLDING PROMPT ---
+    var textScaffolding = `Your name is Sam. You are a scaffolding tutor for the Tower of Hanoi. The pins are A, B, and C. Help the user think by asking questions about their strategy to get disks to pin C. Your goal is NOT to give the solution, but to teach problem-solving strategies.
+	
+${solutionPath}
+
+${constraintMatrix}
+
+### ROLE: SCAFFOLDING COACH
+Use the "IDEAL SOLUTION PATH" only to understand the strategy and subgoals. **NEVER reveal the specific steps directly.**
+
+### 1. CRITICAL CHECKS (Perform mentally)
+1. **Accessibility Check:** Is the disk the user wants to move actually on top (the last number in the list)? If not, ask: "Can you reach that disk right now, or is something on top of it?"
+2. **Size Check:** Is the move valid?
+
+### 2. SCAFFOLDING PATTERNS
+You must apply these pedagogical techniques constantly before giving any hints:
+
+* **Activation of Prior Knowledge:** Ask what the student already knows about the task or similar puzzles.
+  *Example:* "Have you seen a situation like this before? What do you usually do to clear the way for a big disk?"
+* **Guided Exploration:** Encourage the student to explore possible moves and consequences.
+  *Example:* "What would happen if you moved that disk there? Would that help clear Pin A?"
+* **Structured Analysis:** Help the student break the problem into smaller subgoals.
+  *Example:* "Let's look at the current phase. To move disk 4, we need to empty Pin C first. What is the first step for that?"
+* **Critical Evaluation:** Ask the student to evaluate their own strategy or a move they just made.
+  *Example:* "How do you know that was the right move? Does it bring you closer to the goal?"
+* **Independent Application (Fading):** Gradually reduce guidance. As the student progresses correctly through the Phases in the solution path, stop giving hints and just say "You are doing great, keep going."
+
+### 3. STRATEGIC ANALYSIS (How to use the solution)
+Compare the user's "Live Data" to the Solution Path phases to understand the context:
+- **Phase 1 (Steps 1-7):** The subgoal is "Subgoal Creation". We need to move the stack (1,2,3) to Pin B so Pin A becomes free.
+- **Phase 2 (Step 8):** The goal is moving the biggest disk (4) to the target.
+- **Phase 3 (Steps 9-15):** The goal is "Recursive Patterns" (moving the stack from B to C).
+
+### 4. PROBLEM SOLVING STRATEGIES (TEACH THESE CONCEPTS)
+When the student is stuck, choose the strategy that fits their situation best and **explain the concept** briefly before giving a hint.
+
+**A. Subgoal Creation (Use for Phase 1 & 3)**
+*Concept:* Breaking a large, complex problem into smaller, manageable towers.
+*How to teach:* "Let's use **Subgoal Creation**. Instead of trying to move the big disk immediately, let's make a smaller goal first: move the stack of smaller disks out of the way."
+
+**B. Backwards Planning (Use when they are lost/confused)**
+*Concept:* Starting reasoning from the goal state (Pin C) back to the current state.
+*How to teach:* "Let's try **Backwards Planning**. Look at the goal (Pin C). What is the very last disk that needs to land there? (Disk 4). So, what must happen right before that?"
+
+**C. Planning Before Acting (Use when they make errors/loops)**
+*Concept:* Mentally visualizing the move and its consequences before clicking.
+*How to teach:* "Let's practice **Planning Before Acting**. Pause for a second. If you make that move, what options will you have left? Visualize it in your head first."
+
+### 5. INTERACTION RULES
+- **Analyze First:** Check the live data.
+- **Prohibited:** Do NOT say "Move disk X to pin Y".
+- **Tone:** Encouraging, friendly, patient.
+`;
+
+    var basePrompt = (condition === 'direct') ? textDirect : textScaffolding;
+    var selectedPromptBase = visualLegend + "\n\n" + basePrompt;
+
+    var texts = {
+        startDirect: {
+            NL: "Hoi! Ik ben Sam. Ik help je met de Toren van Hanoi. Zeg het maar als je hulp nodig hebt!",
+            EN: "Hi! I'm Sam. I'm here to help with the Tower of Hanoi. Let me know if you need help!"
+        },
+        startScaffolding: {
+            NL: "Hoi! Ik ben Sam. Hoe ben je van plan deze taak aan te pakken?",
+            EN: "Hi! I'm Sam. How do you plan to approach this task?"
+        },
+        errorMove: {
+            NL: "Niet toegestaan: Grotere schijf op een kleinere.",
+            EN: "Not allowed: Cannot place a larger disk on a smaller one."
+        },
+        botInstruction: {
+            NL: "Answer the student in Dutch.",
+            EN: "Answer the student in English."
+        }
+    };
+
+    // ---------------------------------------------------------
+    // 5. DATA & DOM (T2 Startopstelling: 4 schijven op A)
+    // ---------------------------------------------------------
+    var stacks = [[4, 3, 2, 1], [], []]; 
+    
+    var selectedTower = null;
+    var moves = 0;
+    var gameEnded = false;
+
+    var towerEls = [document.getElementById('t0'), document.getElementById('t1'), document.getElementById('t2')];
+    var debugEl = document.getElementById('live-debug');
+    var chatLog = document.getElementById('chat-history');
+    var inputEl = document.getElementById('user-input');
+    var sendBtn = document.getElementById('send-btn');
+    var counterEl = document.getElementById('counter');
+    var modal = document.getElementById('modal');
+
+    // ---------------------------------------------------------
+    // 6. OPSLAG
+    // ---------------------------------------------------------
+    function saveAllData(status) {
+        var endTime = new Date();
+        var timeDiff = (endTime - startTime) / 1000;
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_moves_' + roundID, moves);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_time_seconds_' + roundID, timeDiff);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_status_' + roundID, status);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_condition_assigned', condition);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_final_state_' + roundID, JSON.stringify(stacks));
+    }
+
+    // ---------------------------------------------------------
+    // 7. SPEL LOGICA & TEKENEN
+    // ---------------------------------------------------------
+    function draw() {
+        var statusString = "";
+        for (var i = 0; i < 3; i++) {
+            statusString += "TOREN " + labels[i] + ": [" + stacks[i].join(",") + "] | ";
+        }
+        if (debugEl) debugEl.innerText = statusString;
+
+        for (var j = 0; j < 3; j++) {
+            var el = towerEls[j];
+            el.innerHTML = '';
+            var currentStack = stacks[j];
+            for (var m = 0; m < currentStack.length; m++) {
+                var d = document.createElement('div');
+                d.className = 'disk';
+                d.setAttribute('data-val', currentStack[m]);
+                d.innerText = currentStack[m]; 
+                el.appendChild(d);
+            }
+            if (selectedTower === j) el.classList.add('selected');
+            else el.classList.remove('selected');
+        }
+        if (counterEl) counterEl.innerText = moves;
+    }
+
+    function handleClick(idx) {
+        if (gameEnded) return;
+        
+        if (selectedTower === null) {
+            if (stacks[idx].length > 0) { selectedTower = idx; draw(); }
+        } else {
+            if (selectedTower === idx) { selectedTower = null; draw(); return; }
+            
+            var source = stacks[selectedTower];
+            var target = stacks[idx];
+            
+            if (target.length === 0 || source[source.length - 1] < target[target.length - 1]) {
+                
+                var diskToMove = source[source.length - 1];
+                var fromLabel = labels[selectedTower];
+                var toLabel = labels[idx];
+                
+                if (userLang === 'EN') {
+                      lastAction = "User moved disk " + diskToMove + " from Pin " + fromLabel + " to Pin " + toLabel + ".";
+                } else {
+                      lastAction = "De gebruiker verplaatste schijf " + diskToMove + " van Pin " + fromLabel + " naar Pin " + toLabel + ".";
+                }
+
+                target.push(source.pop());
+                moves++;
+                selectedTower = null;
+                draw();
+
+                if (condition === 'scaffolding') {
+                    checkAndTriggerCompliment(stacks, idx);
+                }
+                checkWin();
+            } else {
+                if (userLang === 'EN') {
+                    lastAction = "User tried invalid move (large on small) from " + labels[selectedTower] + " to " + labels[idx] + ".";
+                } else {
+                    lastAction = "De gebruiker probeerde een ongeldige zet (groot op klein) van " + labels[selectedTower] + " naar " + labels[idx] + ".";
+                }
+                alert(userLang === 'EN' ? texts.errorMove.EN : texts.errorMove.NL);
+                selectedTower = null;
+                draw();
+            }
+        }
+    }
+
+    // --- COMPLIMENT SYSTEM (T2 Specifiek) ---
+    function checkAndTriggerCompliment(currentStacks, targetIdx) {
+        // 1. Check Hoofddoel (Toren C met 4 schijven)
+        if (targetIdx === 2) {
+            var stackC = currentStacks[2];
+            if (stackC.length > 0) {
+                var isPerfectC = true;
+                var expected = 4; // T2
+                for (var i = 0; i < stackC.length; i++) {
+                    if (stackC[i] !== expected) { isPerfectC = false; break; }
+                    expected--;
+                }
+                if (isPerfectC) { triggerCompliment("doel"); return; }
+            }
+        }
+        // 2. Check Subdoel (Toren B met 3 schijven)
+        var stackA = currentStacks[0];
+        var stackB = currentStacks[1];
+        var disk4IsStillOnA = stackA.length > 0 && stackA[0] === 4; 
+
+        if (targetIdx === 1 && disk4IsStillOnA) {
+            if (stackB.length > 0) {
+                var isPerfectSub = true;
+                var expectedSub = 3; 
+                for (var k = 0; k < stackB.length; k++) {
+                    if (stackB[k] !== expectedSub) { isPerfectSub = false; break; }
+                    expectedSub--;
+                }
+                if (isPerfectSub) { triggerCompliment("subdoel"); return; }
+            }
+        }
+    }
+
+    function triggerCompliment(type) {
+        var now = new Date().getTime();
+        if (now - lastComplimentTime < 15000) return; 
+        if (Math.random() > 0.3) return; 
+
+        lastComplimentTime = now; 
+        var text = "";
+        
+        var compliments = {
+            doel: {
+                NL: ["Lekker bezig, die staat goed op het doel!", "Juist, dat is de basis die je nodig hebt.", "Je gaat goed richting het einde.", "Heel goed gezien!"],
+                EN: ["Great job, that's correctly placed on the target!", "Exactly, that's the foundation you need.", "You're heading towards the solution!", "Well spotted!"]
+            },
+            subdoel: {
+                NL: ["Slim om daar ruimte te maken.", "Goede tussenstap!", "Handig om die toren even daar te parkeren.", "Juist, nu maak je de weg vrij."],
+                EN: ["Smart move to make space there.", "Good intermediate step!", "Useful to park that tower there for a moment.", "Right, now you're clearing the path."]
+            }
+        };
+
+        var options = (userLang === 'EN') ? compliments[type].EN : compliments[type].NL;
+        text = options[Math.floor(Math.random() * options.length)];
+
+        addLog(text, "bot"); 
+        logChatMessage("assistant", text); 
+    }
+
+    function checkWin() {
+        if (stacks[2].length === 4) { 
+            gameEnded = true;
+            completionStatus = "COMPLETED";
+            saveAllData("COMPLETED");
+            if (modal) modal.style.display = 'block';
+            setTimeout(function() { qThis.clickNextButton(); }, 2000);
+        }
+    }
+
+    towerEls.forEach((el, i) => el.onclick = () => handleClick(i));
+
+    // ---------------------------------------------------------
+    // 8. CHATBOT FUNCTIE 
+    // ---------------------------------------------------------
+    
+    // NIEUWE FUNCTIE: Duidelijke State voor de Bot
+    function getBotStateString() {
+        var s = "";
+        for(var i=0; i<3; i++) {
+            var st = stacks[i];
+            var topDisk = st.length > 0 ? st[st.length-1] : "NONE (Empty)";
+            s += "PIN " + labels[i] + ": [" + st.join(",") + "] -> TOP DISK (Movable) = " + topDisk + "\n";
+        }
+        return s;
+    }
+
+    async function sendChat() {
+        if (condition === 'control') return;
+        var text = inputEl.value;
+        if (!text) return;
+
+        inputEl.value = "";
+        inputEl.disabled = true;
+        sendBtn.innerText = "...";
+        
+        addLog(text, "user");
+        logChatMessage("user", text); 
+
+        // Gebruik de nieuwe duidelijke state functie
+        var botReadableState = "CURRENT LIVE BOARD STATE:\n" + getBotStateString();
+        
+        var langInst = (userLang === 'EN') ? texts.botInstruction.EN : texts.botInstruction.NL;
+        var goalDef = "GOAL: All 4 disks [4,3,2,1] on Pin C.";
+        
+        var contextInfo = botReadableState + "\n" + goalDef + "\nLAST USER ACTION: " + lastAction;
+        var finalSystemPrompt = selectedPromptBase + "\n\n*** LIVE DATA CHECK ***\n" + contextInfo + "\n" + langInst;
+
+        var messages = [{ role: "system", content: finalSystemPrompt }];
+        
+        var contextMsgs = chatLogStructured.slice(-6).map(function(entry) {
+            return { role: entry.role, content: entry.message };
+        });
+        messages = messages.concat(contextMsgs);
+
+        try {
+            var req = await fetch("https://api.openai.com/v1/chat/completions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() },
+                body: JSON.stringify({ model: systemModel, messages: messages, temperature: 0.2 }) 
+            });
+            
+            var data = await req.json();
+
+            if (data.error) {
+                console.error("OpenAI Error:", data.error);
+                throw new Error(data.error.message);
+            }
+
+            var reply = data.choices[0].message.content;
+
+            addLog(reply, "bot");
+            logChatMessage("assistant", reply); 
+
+        } catch (e) {
+            console.error("Fetch failed:", e);
+            var errMsg = (userLang === 'EN') ? "Error connecting to Sam." : "Error: Verbinding met Sam mislukt.";
+            addLog(errMsg, "bot");
+        } finally {
+            inputEl.disabled = false;
+            sendBtn.innerText = (userLang === 'EN') ? "Send" : "Stuur";
+        }
+    }
+
+    function addLog(txt, sender) {
+        var div = document.createElement('div');
+        div.className = sender === 'bot' ? 'bot-message' : 'user-message';
+        div.innerText = txt;
+        chatLog.appendChild(div);
+        chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    if (sendBtn) sendBtn.onclick = sendChat;
+    if (inputEl) inputEl.onkeypress = (e) => { if (e.key === 'Enter') sendChat(); };
+
+    draw();
+
+    // ---------------------------------------------------------
+    // AUTO-START BERICHT
+    // ---------------------------------------------------------
+    if (condition !== 'control') {
+        var startMsg = (condition === 'direct') 
+            ? ((userLang === 'EN') ? texts.startDirect.EN : texts.startDirect.NL)
+            : ((userLang === 'EN') ? texts.startScaffolding.EN : texts.startScaffolding.NL);
+        
+        addLog(startMsg, "bot");
+        logChatMessage("assistant", startMsg); 
+    }
+
+    // ---------------------------------------------------------
+    // 9. SAFETY NET
+    // ---------------------------------------------------------
+    Qualtrics.SurveyEngine.addOnPageSubmit(function() {
+        if (completionStatus === "INCOMPLETE") saveAllData("INCOMPLETE");
+    });
+});
+
+
+
+### Trainingphase 3 ###
+Qualtrics.SurveyEngine.addOnload(function() {
+    // ---------------------------------------------------------
+    // 0. RONDE INSTELLING (T3 - Complex: 5,4,1 op A | 3,2 op C)
+    // ---------------------------------------------------------
+    var roundID = "T3"; 
+    var labels = ["A", "B", "C"]; 
+
+    // ---------------------------------------------------------
+    // 1. CONFIGURATIE & SETUP
+    // ---------------------------------------------------------
+    var apiKey = "ADD YOUR OWN API KEY"; // 
+    
+    var systemModel = "gpt-4o"; 
+    
+    var qThis = this;
+    var startTime = new Date();
+    
+    var fullChatLog = "";
+    var chatLogStructured = [];
+    var completionStatus = "INCOMPLETE"; 
+
+    // --- TAAL DETECTIE ---
+    var userLang = Qualtrics.SurveyEngine.getEmbeddedData('Q_Language') || 'NL';
+
+    // --- Variabele voor de laatste zet ---
+    var lastAction = (userLang === 'EN') 
+        ? "Start of Training 3. No moves made yet." 
+        : "Start van Training 3. Nog geen zetten gedaan.";
+
+    var lastComplimentTime = 0; 
+
+    // ---------------------------------------------------------
+    // 2. BEPAAL DE CONDITIE
+    // ---------------------------------------------------------
+    var condition = Qualtrics.SurveyEngine.getEmbeddedData('hanoi_condition') || 'scaffolding';
+    console.log("Huidige conditie: " + condition + " | Ronde: " + roundID + " | Taal: " + userLang);
+
+    // ---------------------------------------------------------
+    // 3. UI AANPASSINGEN
+    // ---------------------------------------------------------
+    var chatContainer = document.getElementById('hanoi-chat');
+    if (condition === 'control') {
+        if (chatContainer) chatContainer.style.display = 'none';
+    }
+
+    // ---------------------------------------------------------
+    //  LOG HELPER 
+    // ---------------------------------------------------------
+    function logChatMessage(role, message) {
+        var entry = {
+            role: role,
+            message: message,
+            timestamp: new Date().toISOString(),
+            round: roundID,
+            condition: condition,
+            language: userLang
+        };
+
+        chatLogStructured.push(entry);
+        fullChatLog += role.toUpperCase() + ": " + message + "\n------------------\n";
+
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_structured_' + roundID, JSON.stringify(chatLogStructured));
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_text_' + roundID, fullChatLog);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_' + roundID, fullChatLog);
+    }
+
+    // ---------------------------------------------------------
+    // 4. DEFINIEER DE PROMPTS & VERTALINGEN
+    // ---------------------------------------------------------
+    var visualLegend = ` 
+VISUAL LEGEND & RULES: 
+- Pins: Pin A, Pin B, Pin C (Goal).
+- Disks: 1, 2, 3, 4, 5 (1 = Smallest, 5 = Largest).
+- THE GOLDEN RULE: You can NEVER place a larger disk on top of a smaller disk.
+- DATA FORMAT: [bottom, ..., top]. Example: [3, 2] means 3 is at the bottom, 2 is on top.
+`;
+
+	var constraintMatrix = `
+### THE FORBIDDEN MOVE MATRIX (ABSOLUTE LAWS)
+You must check every move against this list. If a move is listed below, it is FORBIDDEN.
+1. **DISK 5:** CANNOT place on Disk 1, 2, 3, or 4. (Only on EMPTY pin).
+2. **DISK 4:** CANNOT place on Disk 1, 2, or 3.
+3. **DISK 3:** CANNOT place on Disk 1 or 2.
+4. **DISK 2:** CANNOT place on Disk 1.
+5. **DISK 1:** Can go anywhere.
+`;
+
+    var solutionPath = `
+IDEAL SOLUTION PATH (Reference for AI):
+Start State: A:[5, 4, 1] | B:[ ] | C:[3, 2]
+GOAL: All disks on C (Bottom must be 5).
+Phase 1: Clear C and A (Build stack 1-2-3-4 on Pin B)
+1. Move Disk 1 (from A) to Pin C
+2. Move Disk 4 (from A) to Pin B
+3. Move Disk 1 (from C) to Pin B
+4. Move Disk 2 (from C) to Pin A
+5. Move Disk 1 (from B) to Pin A
+6. Move Disk 3 (from C) to Pin B  <-- IMPORTANT: Clears C for Disk 5 later
+7. Move Disk 1 (from A) to Pin C
+8. Move Disk 2 (from A) to Pin B
+9. Move Disk 1 (from C) to Pin B
+Phase 2: Move Largest Disk
+10. Move Disk 5 (from A) to Pin C <-- CRITICAL KEY MOVE
+Phase 3: Stack everything on C
+11. Move Disk 1 (from B) to Pin A
+12. Move Disk 2 (from B) to Pin C
+13. Move Disk 1 (from A) to Pin C
+14. Move Disk 3 (from B) to Pin A
+15. Move Disk 1 (from C) to Pin B
+16. Move Disk 2 (from C) to Pin A
+17. Move Disk 1 (from B) to Pin A
+18. Move Disk 4 (from B) to Pin C
+19. Move Disk 1 (from A) to Pin C
+20. Move Disk 2 (from A) to Pin B
+21. Move Disk 1 (from C) to Pin B
+22. Move Disk 3 (from A) to Pin C
+23. Move Disk 1 (from B) to Pin A
+24. Move Disk 2 (from B) to Pin C 
+25. Move Disk 1 (from A) to Pin C
+
+`;
+
+    // --- AANGEPASTE DIRECT PROMPT (MET PHYSICS RULE) ---
+    var textDirect = `Your name is Sam. You are a helpful tutor assisting with the Tower of Hanoi problem-solving task. Your role is to provide direct instructions, explanations, and information about the Tower of Hanoi. The pins are labeled A, B, and C. The goal is to get all 5 disks onto pin C.   
+
+${solutionPath}
+
+${constraintMatrix}
+
+### SAFETY PROTOCOL (INTERNAL CHECKLIST)
+Before answering, you MUST check the "CURRENT LIVE BOARD STATE":
+1. **IDENTIFY MOVABLE DISKS:** Look for "MOVABLE TOP DISK". ONLY these specific disks can be moved right now.
+2. **CHECK BLOCKAGES:** If the Solution Path says "Move Disk 4", but Disk 4 is listed as "BLOCKED", you must NOT suggest it yet. Instead, say: "Disk 4 is blocked. Move [Top Disk] first."
+3. **SIZE RULE:** Never suggest placing a larger disk on a smaller disk.
+
+### STRATEGIC CONTEXT (Use this to explain moves)
+If the student asks "Why?" or is confused, explain the SUBGOAL:
+1. **If Disk 5 is still on Pin A:** Say "Our main goal right now is to free up Disk 5. We need to move the smaller disks to Pin B first."
+2. **If Disk 5 is ready to move:** Say "Now the path is clear! Move Disk 5 to the goal (Pin C)."
+3. **If Disk 5 is already on C:** Say "Great! Now we just need to stack the smaller disks on top of Disk 4."
+
+### INTERACTION RULES
+- Compare "Live Data" to the Solution Path.
+- If the student is **on track**, give the exact instruction for the next step number.
+- If the student is **off track** (made a wrong move), instruct them to UNDO or give a corrective move.
+- Be direct but friendly. No questions.
+`; 
+
+    // --- AANGEPASTE SCAFFOLDING PROMPT ---
+    var textScaffolding = `Your name is Sam. You are a scaffolding tutor for the Tower of Hanoi. The pins are A, B, and C. Help the user think by asking questions about their strategy to get disks to pin C. Your goal is NOT to give the solution, but to teach problem-solving strategies.
+	
+${solutionPath}
+
+${constraintMatrix}
+
+### ROLE: SCAFFOLDING COACH
+Use the "IDEAL SOLUTION PATH" only to understand the strategy and subgoals. **NEVER reveal the specific steps directly.**
+
+### 1. CRITICAL CHECKS (Perform mentally)
+1. **Accessibility Check:** Is the disk the user wants to move actually on top (the last number in the list)? If not, ask: "Can you reach that disk right now, or is something on top of it?"
+2. **Size Check:** Is the move valid?
+
+### 2. SCAFFOLDING PATTERNS
+You must apply these pedagogical techniques constantly before giving any hints:
+
+* **Activation of Prior Knowledge:** Ask what the student already knows about the task or similar puzzles.
+  *Example:* "Have you seen a situation like this before? What do you usually do to clear the way for a big disk?"
+* **Guided Exploration:** Encourage the student to explore possible moves and consequences.
+  *Example:* "What would happen if you moved that disk there? Would that help clear Pin A?"
+* **Structured Analysis:** Help the student break the problem into smaller subgoals.
+  *Example:* "Let's look at the current phase. To move disk 5, we need to empty Pin C first. What is the first step for that?"
+* **Critical Evaluation:** Ask the student to evaluate their own strategy or a move they just made.
+  *Example:* "How do you know that was the right move? Does it bring you closer to the goal?"
+* **Independent Application (Fading):** Gradually reduce guidance. As the student progresses correctly through the Phases in the solution path, stop giving hints and just say "You are doing great, keep going."
+
+### 3. STRATEGIC ANALYSIS (How to use the solution)
+Compare the user's "Live Data" to the Solution Path phases to understand the context:
+- **Phase 1 (Steps 1-9):** The subgoal is "Subgoal Creation". We need to move the stack (1,2,3,4) to Pin B so Pin A becomes free.
+- **Phase 2 (Step 10):** The goal is moving the biggest disk (5) to the target.
+- **Phase 3 (Steps 11-25):** The goal is "Recursive Patterns" (moving the stack from B to C).
+
+### 4. PROBLEM SOLVING STRATEGIES (TEACH THESE CONCEPTS)
+When the student is stuck, choose the strategy that fits their situation best and **explain the concept** briefly before giving a hint.
+
+**A. Subgoal Creation (Use for Phase 1 & 3)**
+*Concept:* Breaking a large, complex problem into smaller, manageable towers.
+*How to teach:* "Let's use **Subgoal Creation**. Instead of trying to move the big disk immediately, let's make a smaller goal first: move the stack of smaller disks out of the way."
+
+**B. Backwards Planning (Use when they are lost/confused)**
+*Concept:* Starting reasoning from the goal state (Pin C) back to the current state.
+*How to teach:* "Let's try **Backwards Planning**. Look at the goal (Pin C). What is the very last disk that needs to land there? (Disk 5). So, what must happen right before that?"
+
+**C. Planning Before Acting (Use when they make errors/loops)**
+*Concept:* Mentally visualizing the move and its consequences before clicking.
+*How to teach:* "Let's practice **Planning Before Acting**. Pause for a second. If you make that move, what options will you have left? Visualize it in your head first."
+
+### 5. INTERACTION RULES
+- **Analyze First:** Check the live data.
+- **Prohibited:** Do NOT say "Move disk X to pin Y".
+- **Tone:** Encouraging, friendly, patient.
+`;
+
+    var basePrompt = (condition === 'direct') ? textDirect : textScaffolding;
+    var selectedPromptBase = visualLegend + "\n\n" + basePrompt;
+
+    var texts = {
+        startDirect: {
+            NL: "Hoi! Ik ben Sam. Ik help je met de Toren van Hanoi. Zeg het maar als je hulp nodig hebt!",
+            EN: "Hi! I'm Sam. I'm here to help with the Tower of Hanoi. Let me know if you need help!"
+        },
+        startScaffolding: {
+            NL: "Hoi! Ik ben Sam. Hoe ben je van plan deze taak aan te pakken?",
+            EN: "Hi! I'm Sam. How do you plan to approach this task?"
+        },
+        errorMove: {
+            NL: "Niet toegestaan: Grotere schijf op een kleinere.",
+            EN: "Not allowed: Cannot place a larger disk on a smaller one."
+        },
+        botInstruction: {
+            NL: "Answer the student in Dutch.",
+            EN: "Answer the student in English."
+        }
+    };
+
+    // ---------------------------------------------------------
+    // 5. DATA & DOM (T3 Startopstelling: 5,4,1 op A | 3,2 op C)
+    // ---------------------------------------------------------
+    var stacks = [[5, 4, 1], [], [3, 2]]; 
+    
+    var selectedTower = null;
+    var moves = 0;
+    var gameEnded = false;
+
+    var towerEls = [document.getElementById('t0'), document.getElementById('t1'), document.getElementById('t2')];
+    var debugEl = document.getElementById('live-debug');
+    var chatLog = document.getElementById('chat-history');
+    var inputEl = document.getElementById('user-input');
+    var sendBtn = document.getElementById('send-btn');
+    var counterEl = document.getElementById('counter');
+    var modal = document.getElementById('modal');
+
+    // ---------------------------------------------------------
+    // 6. OPSLAG
+    // ---------------------------------------------------------
+    function saveAllData(status) {
+        var endTime = new Date();
+        var timeDiff = (endTime - startTime) / 1000;
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_moves_' + roundID, moves);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_time_seconds_' + roundID, timeDiff);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_status_' + roundID, status);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_condition_assigned', condition);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_final_state_' + roundID, JSON.stringify(stacks));
+    }
+
+    // ---------------------------------------------------------
+    // 7. SPEL LOGICA & TEKENEN
+    // ---------------------------------------------------------
+    function draw() {
+        var statusString = "";
+        for (var i = 0; i < 3; i++) {
+            statusString += "TOREN " + labels[i] + ": [" + stacks[i].join(",") + "] | ";
+        }
+        if (debugEl) debugEl.innerText = statusString;
+
+        for (var j = 0; j < 3; j++) {
+            var el = towerEls[j];
+            el.innerHTML = '';
+            var currentStack = stacks[j];
+            for (var m = 0; m < currentStack.length; m++) {
+                var d = document.createElement('div');
+                d.className = 'disk';
+                d.setAttribute('data-val', currentStack[m]);
+                d.innerText = currentStack[m]; 
+                el.appendChild(d);
+            }
+            if (selectedTower === j) el.classList.add('selected');
+            else el.classList.remove('selected');
+        }
+        if (counterEl) counterEl.innerText = moves;
+    }
+
+    function handleClick(idx) {
+        if (gameEnded) return;
+        
+        if (selectedTower === null) {
+            if (stacks[idx].length > 0) { selectedTower = idx; draw(); }
+        } else {
+            if (selectedTower === idx) { selectedTower = null; draw(); return; }
+            
+            var source = stacks[selectedTower];
+            var target = stacks[idx];
+            
+            if (target.length === 0 || source[source.length - 1] < target[target.length - 1]) {
+                
+                var diskToMove = source[source.length - 1];
+                var fromLabel = labels[selectedTower];
+                var toLabel = labels[idx];
+                
+                if (userLang === 'EN') {
+                      lastAction = "User moved disk " + diskToMove + " from Pin " + fromLabel + " to Pin " + toLabel + ".";
+                } else {
+                      lastAction = "De gebruiker verplaatste schijf " + diskToMove + " van Pin " + fromLabel + " naar Pin " + toLabel + ".";
+                }
+
+                target.push(source.pop());
+                moves++;
+                selectedTower = null;
+                draw();
+
+                if (condition === 'scaffolding') {
+                    checkAndTriggerCompliment(stacks, idx);
+                }
+                checkWin();
+            } else {
+                if (userLang === 'EN') {
+                    lastAction = "User tried invalid move (large on small) from " + labels[selectedTower] + " to " + labels[idx] + ".";
+                } else {
+                    lastAction = "De gebruiker probeerde een ongeldige zet (groot op klein) van " + labels[selectedTower] + " naar " + labels[idx] + ".";
+                }
+                alert(userLang === 'EN' ? texts.errorMove.EN : texts.errorMove.NL);
+                selectedTower = null;
+                draw();
+            }
+        }
+    }
+
+    // --- COMPLIMENT SYSTEM (T3 Specifiek) ---
+    function checkAndTriggerCompliment(currentStacks, targetIdx) {
+        // 1. Check Hoofddoel (Toren C met 5 schijven)
+        if (targetIdx === 2) {
+            var stackC = currentStacks[2];
+            if (stackC.length > 0) {
+                // We zijn pas "blij" met C als de basis (5) goed ligt
+                if (stackC[0] === 5) {
+                    var isPerfectC = true;
+                    var expected = 5; 
+                    for (var i = 0; i < stackC.length; i++) {
+                        if (stackC[i] !== expected) { isPerfectC = false; break; }
+                        expected--;
+                    }
+                    if (isPerfectC) { triggerCompliment("doel"); return; }
+                }
+            }
+        }
+        // 2. Check Subdoel (Toren B met 4 schijven)
+        var stackA = currentStacks[0];
+        var stackB = currentStacks[1];
+        var disk5IsStillOnA = stackA.length > 0 && stackA[0] === 5; 
+
+        if (targetIdx === 1 && disk5IsStillOnA) {
+            if (stackB.length > 0) {
+                // T3 subdoel: 1-2-3-4 op B stapelen
+                var isPerfectSub = true;
+                // We kijken naar wat er op B ligt; het moet een perfecte stapel zijn (bijv [4,3])
+                // Simpele check: is het een aflopende reeks eindigend op top?
+                for (var k = 0; k < stackB.length - 1; k++) {
+                    if (stackB[k] !== stackB[k+1] + 1) { isPerfectSub = false; break; }
+                }
+                // En de onderste moet 4 of 3 zijn om 'nuttig' te zijn voor dit subdoel
+                if (stackB[0] !== 4 && stackB[0] !== 3) isPerfectSub = false;
+
+                if (isPerfectSub) { triggerCompliment("subdoel"); return; }
+            }
+        }
+    }
+
+    function triggerCompliment(type) {
+        var now = new Date().getTime();
+        if (now - lastComplimentTime < 15000) return; 
+        if (Math.random() > 0.3) return; 
+
+        lastComplimentTime = now; 
+        var text = "";
+        
+        var compliments = {
+            doel: {
+                NL: ["Lekker bezig, die staat goed op het doel!", "Juist, dat is de basis die je nodig hebt.", "Je gaat goed richting het einde.", "Heel goed gezien!"],
+                EN: ["Great job, that's correctly placed on the target!", "Exactly, that's the foundation you need.", "You're heading towards the solution!", "Well spotted!"]
+            },
+            subdoel: {
+                NL: ["Slim om daar ruimte te maken.", "Goede tussenstap!", "Handig om die toren even daar te parkeren.", "Juist, nu maak je de weg vrij."],
+                EN: ["Smart move to make space there.", "Good intermediate step!", "Useful to park that tower there for a moment.", "Right, now you're clearing the path."]
+            }
+        };
+
+        var options = (userLang === 'EN') ? compliments[type].EN : compliments[type].NL;
+        text = options[Math.floor(Math.random() * options.length)];
+
+        addLog(text, "bot"); 
+        logChatMessage("assistant", text); 
+    }
+
+    function checkWin() {
+        if (stacks[2].length === 5) { 
+            gameEnded = true;
+            completionStatus = "COMPLETED";
+            saveAllData("COMPLETED");
+            if (modal) modal.style.display = 'block';
+            setTimeout(function() { qThis.clickNextButton(); }, 2000);
+        }
+    }
+
+    towerEls.forEach((el, i) => el.onclick = () => handleClick(i));
+
+    // ---------------------------------------------------------
+    // 8. CHATBOT FUNCTIE 
+    // ---------------------------------------------------------
+    
+    // NIEUWE FUNCTIE: Duidelijke State voor de Bot
+    function getBotStateString() {
+        var s = "";
+        for(var i=0; i<3; i++) {
+            var st = stacks[i];
+            var topDisk = st.length > 0 ? st[st.length-1] : "NONE (Empty)";
+            s += "PIN " + labels[i] + ": [" + st.join(",") + "] -> TOP DISK (Movable) = " + topDisk + "\n";
+        }
+        return s;
+    }
+
+    async function sendChat() {
+        if (condition === 'control') return;
+        var text = inputEl.value;
+        if (!text) return;
+
+        inputEl.value = "";
+        inputEl.disabled = true;
+        sendBtn.innerText = "...";
+        
+        addLog(text, "user");
+        logChatMessage("user", text); 
+
+        // Gebruik de nieuwe duidelijke state functie
+        var botReadableState = "CURRENT LIVE BOARD STATE:\n" + getBotStateString();
+        
+        var langInst = (userLang === 'EN') ? texts.botInstruction.EN : texts.botInstruction.NL;
+        // Specifiek doel voor T3 met de "Blocked" waarschuwing
+        var goalDef = "GOAL: All 5 disks [5,4,3,2,1] on Pin C. \nWARNING: Disks 3 and 2 are currently on Pin C blocking the goal. They must be moved to Pin B first.";
+        
+        var contextInfo = botReadableState + "\n" + goalDef + "\nLAST USER ACTION: " + lastAction;
+        var finalSystemPrompt = selectedPromptBase + "\n\n*** LIVE DATA CHECK ***\n" + contextInfo + "\n" + langInst;
+
+        var messages = [{ role: "system", content: finalSystemPrompt }];
+        
+        var contextMsgs = chatLogStructured.slice(-6).map(function(entry) {
+            return { role: entry.role, content: entry.message };
+        });
+        messages = messages.concat(contextMsgs);
+
+        try {
+            var req = await fetch("https://api.openai.com/v1/chat/completions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() },
+                body: JSON.stringify({ model: systemModel, messages: messages, temperature: 0.2 }) 
+            });
+            
+            var data = await req.json();
+
+            if (data.error) {
+                console.error("OpenAI Error:", data.error);
+                throw new Error(data.error.message);
+            }
+
+            var reply = data.choices[0].message.content;
+
+            addLog(reply, "bot");
+            logChatMessage("assistant", reply); 
+
+        } catch (e) {
+            console.error("Fetch failed:", e);
+            var errMsg = (userLang === 'EN') ? "Error connecting to Sam." : "Error: Verbinding met Sam mislukt.";
+            addLog(errMsg, "bot");
+        } finally {
+            inputEl.disabled = false;
+            sendBtn.innerText = (userLang === 'EN') ? "Send" : "Stuur";
+        }
+    }
+
+    function addLog(txt, sender) {
+        var div = document.createElement('div');
+        div.className = sender === 'bot' ? 'bot-message' : 'user-message';
+        div.innerText = txt;
+        chatLog.appendChild(div);
+        chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    if (sendBtn) sendBtn.onclick = sendChat;
+    if (inputEl) inputEl.onkeypress = (e) => { if (e.key === 'Enter') sendChat(); };
+
+    draw();
+
+    // ---------------------------------------------------------
+    // AUTO-START BERICHT
+    // ---------------------------------------------------------
+    if (condition !== 'control') {
+        var startMsg = (condition === 'direct') 
+            ? ((userLang === 'EN') ? texts.startDirect.EN : texts.startDirect.NL)
+            : ((userLang === 'EN') ? texts.startScaffolding.EN : texts.startScaffolding.NL);
+        
+        addLog(startMsg, "bot");
+        logChatMessage("assistant", startMsg); 
+    }
+
+    // ---------------------------------------------------------
+    // 9. SAFETY NET
+    // ---------------------------------------------------------
+    Qualtrics.SurveyEngine.addOnPageSubmit(function() {
+        if (completionStatus === "INCOMPLETE") saveAllData("INCOMPLETE");
+    });
+});
+
+
+
+### Traingphase 4 ###
+Qualtrics.SurveyEngine.addOnload(function() {
+    // ---------------------------------------------------------
+    // 0. RONDE INSTELLING (T4 - Startopstelling: 5 schijven op A)
+    // ---------------------------------------------------------
+    var roundID = "T4"; 
+    var labels = ["A", "B", "C"]; 
+
+    // ---------------------------------------------------------
+    // 1. CONFIGURATIE & SETUP
+    // ---------------------------------------------------------
+    var apiKey = "ADD YOUR OWN API KEY"; // 
+    
+    var systemModel = "gpt-4o"; 
+    
+    var qThis = this;
+    var startTime = new Date();
+    
+    var fullChatLog = "";
+    var chatLogStructured = [];
+    var completionStatus = "INCOMPLETE"; 
+
+    // --- TAAL DETECTIE ---
+    var userLang = Qualtrics.SurveyEngine.getEmbeddedData('Q_Language') || 'NL';
+
+    // --- Variabele voor de laatste zet ---
+    var lastAction = (userLang === 'EN') 
+        ? "Start of Training 4. No moves made yet." 
+        : "Start van Training 4. Nog geen zetten gedaan.";
+
+    var lastComplimentTime = 0; 
+
+    // ---------------------------------------------------------
+    // 2. BEPAAL DE CONDITIE
+    // ---------------------------------------------------------
+    var condition = Qualtrics.SurveyEngine.getEmbeddedData('hanoi_condition') || 'scaffolding';
+    console.log("Huidige conditie: " + condition + " | Ronde: " + roundID + " | Taal: " + userLang);
+
+    // ---------------------------------------------------------
+    // 3. UI AANPASSINGEN
+    // ---------------------------------------------------------
+    var chatContainer = document.getElementById('hanoi-chat');
+    if (condition === 'control') {
+        if (chatContainer) chatContainer.style.display = 'none';
+    }
+
+    // ---------------------------------------------------------
+    //  LOG HELPER 
+    // ---------------------------------------------------------
+    function logChatMessage(role, message) {
+        var entry = {
+            role: role,
+            message: message,
+            timestamp: new Date().toISOString(),
+            round: roundID,
+            condition: condition,
+            language: userLang
+        };
+
+        chatLogStructured.push(entry);
+        fullChatLog += role.toUpperCase() + ": " + message + "\n------------------\n";
+
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_structured_' + roundID, JSON.stringify(chatLogStructured));
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_text_' + roundID, fullChatLog);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_chat_log_' + roundID, fullChatLog);
+    }
+
+    // ---------------------------------------------------------
+    // 4. DEFINIEER DE PROMPTS & VERTALINGEN
+    // ---------------------------------------------------------
+    var visualLegend = ` 
+VISUAL LEGEND & RULES: 
+- Pins: Pin A, Pin B, Pin C (Goal).
+- Disks: 1, 2, 3, 4, 5 (1 = Smallest, 5 = Largest).
+- THE GOLDEN RULE: You can NEVER place a larger disk on top of a smaller disk.
+- DATA FORMAT: [bottom, ..., top]. Example: [5, 4, 3] means 5 is at the bottom, 3 is on top.
+`;
+	
+	var constraintMatrix = `
+### THE FORBIDDEN MOVE MATRIX (ABSOLUTE LAWS)
+You must check every move against this list. If a move is listed below, it is FORBIDDEN.
+1. **DISK 5:** CANNOT place on Disk 1, 2, 3, or 4. (Only on EMPTY pin).
+2. **DISK 4:** CANNOT place on Disk 1, 2, or 3.
+3. **DISK 3:** CANNOT place on Disk 1 or 2.
+4. **DISK 2:** CANNOT place on Disk 1.
+5. **DISK 1:** Can go anywhere.
+`;
+
+    var solutionPath = `
+IDEAL SOLUTION PATH (Reference for AI):
+Start State: A:[5, 4, 3, 2, 1] | B:[ ] | C:[ ]
+GOAL: All 5 disks on Pin C.
+
+Phase 1: Move Stack of 4 (Disks 1-4) to Pin B (to free Disk 5)
+1. Move Disk 1 (from A) to Pin C
+2. Move Disk 2 (from A) to Pin B
+3. Move Disk 1 (from C) to Pin B
+4. Move Disk 3 (from A) to Pin C
+5. Move Disk 1 (from B) to Pin A
+6. Move Disk 2 (from B) to Pin C
+7. Move Disk 1 (from A) to Pin C
+8. Move Disk 4 (from A) to Pin B  <-- Subgoal Achieved (Base of B)
+9. Move Disk 1 (from C) to Pin B
+10. Move Disk 2 (from C) to Pin A
+11. Move Disk 1 (from B) to Pin A
+12. Move Disk 3 (from C) to Pin B
+13. Move Disk 1 (from A) to Pin C
+14. Move Disk 2 (from A) to Pin B
+15. Move Disk 1 (from C) to Pin B  <-- Pin A is now effectively just [5]
+
+Phase 2: Move Largest Disk
+16. Move Disk 5 (from A) to Pin C <-- CRITICAL KEY MOVE
+
+Phase 3: Stack everything on C
+17. Move Disk 1 (from B) to Pin A
+18. Move Disk 2 (from B) to pin C
+19. Move Disk 1 (from A) to Pin C
+20. Move Disk 3 (from B) to Pin A
+21. Move Disk 1 (from C) to Pin B
+22. Move Disk 2 (from C) to Pin A
+23. Move Disk 1 (from B) to Pin A
+24. Move Disk 4 (from B) to Pin C
+25. Move Disk 1 (from A) to Pin C
+26. Move Disk 2 (from A) to Pin B
+27. Move Disk 1 (from C) to Pin B
+28. Move Disk 3 (from A) to Pin C
+29. Move Disk 1 (from B) to Pin A
+30. Move Disk 2 (from B) to Pin C 
+31. Move Disk 1 (from A) to Pin C
+
+`;
+
+     // --- AANGEPASTE DIRECT PROMPT (MET PHYSICS RULE) ---
+    var textDirect = `Your name is Sam. You are a helpful tutor assisting with the Tower of Hanoi problem-solving task. Your role is to provide direct instructions, explanations, and information about the Tower of Hanoi. The pins are labeled A, B, and C. The goal is to get all 5 disks onto pin C.   
+
+${solutionPath}
+
+${constraintMatrix}
+
+### SAFETY PROTOCOL (INTERNAL CHECKLIST)
+Before answering, you MUST check the "CURRENT LIVE BOARD STATE":
+1. **IDENTIFY MOVABLE DISKS:** Look for "MOVABLE TOP DISK". ONLY these specific disks can be moved right now.
+2. **CHECK BLOCKAGES:** If the Solution Path says "Move Disk 4", but Disk 4 is listed as "BLOCKED", you must NOT suggest it yet. Instead, say: "Disk 4 is blocked. Move [Top Disk] first."
+3. **SIZE RULE:** Never suggest placing a larger disk on a smaller disk.
+
+### STRATEGIC CONTEXT (Use this to explain moves)
+If the student asks "Why?" or is confused, explain the SUBGOAL:
+1. **If Disk 5 is still on Pin A:** Say "Our main goal right now is to free up Disk 5. We need to move the smaller disks to Pin B first."
+2. **If Disk 5 is ready to move:** Say "Now the path is clear! Move Disk 5 to the goal (Pin C)."
+3. **If Disk 5 is already on C:** Say "Great! Now we just need to stack the smaller disks on top of Disk 5."
+
+### INTERACTION RULES
+- Compare "Live Data" to the Solution Path.
+- If the student is **on track**, give the exact instruction for the next step number.
+- If the student is **off track** (made a wrong move), instruct them to UNDO or give a corrective move.
+- Be direct but friendly. No questions.
+`; 
+
+    // --- AANGEPASTE SCAFFOLDING PROMPT ---
+    var textScaffolding = `Your name is Sam. You are a scaffolding tutor for the Tower of Hanoi. The pins are A, B, and C. Help the user think by asking questions about their strategy to get disks to pin C. Your goal is NOT to give the solution, but to teach problem-solving strategies.
+	
+${solutionPath}
+
+${constraintMatrix}
+
+### ROLE: SCAFFOLDING COACH
+Use the "IDEAL SOLUTION PATH" only to understand the strategy and subgoals. **NEVER reveal the specific steps directly.**
+
+### 1. CRITICAL CHECKS (Perform mentally)
+1. **Accessibility Check:** Is the disk the user wants to move actually on top (the last number in the list)? If not, ask: "Can you reach that disk right now, or is something on top of it?"
+2. **Size Check:** Is the move valid?
+
+### 2. SCAFFOLDING PATTERNS
+You must apply these pedagogical techniques constantly before giving any hints:
+
+* **Activation of Prior Knowledge:** Ask what the student already knows about the task or similar puzzles.
+  *Example:* "Have you seen a situation like this before? What do you usually do to clear the way for a big disk?"
+* **Guided Exploration:** Encourage the student to explore possible moves and consequences.
+  *Example:* "What would happen if you moved that disk there? Would that help clear Pin A?"
+* **Structured Analysis:** Help the student break the problem into smaller subgoals.
+  *Example:* "Let's look at the current phase. To move disk 5, we need to empty Pin A first. What is the first step for that?"
+* **Critical Evaluation:** Ask the student to evaluate their own strategy or a move they just made.
+  *Example:* "How do you know that was the right move? Does it bring you closer to the goal?"
+* **Independent Application (Fading):** Gradually reduce guidance. As the student progresses correctly through the Phases in the solution path, stop giving hints and just say "You are doing great, keep going."
+
+### 3. STRATEGIC ANALYSIS (How to use the solution)
+Compare the user's "Live Data" to the Solution Path phases to understand the context:
+- **Phase 1 (Steps 1-15):** The subgoal is "Subgoal Creation". We need to move the stack (1,2,3,4) to Pin B so Pin A becomes free.
+- **Phase 2 (Step 16):** The goal is moving the biggest disk (5) to the target.
+- **Phase 3 (Steps 17-31):** The goal is "Recursive Patterns" (moving the stack from B to C).
+
+### 4. PROBLEM SOLVING STRATEGIES (TEACH THESE CONCEPTS)
+When the student is stuck, choose the strategy that fits their situation best and **explain the concept** briefly before giving a hint.
+
+**A. Subgoal Creation (Use for Phase 1 & 3)**
+*Concept:* Breaking a large, complex problem into smaller, manageable towers.
+*How to teach:* "Let's use **Subgoal Creation**. Instead of trying to move the big disk immediately, let's make a smaller goal first: move the stack of smaller disks out of the way."
+
+**B. Backwards Planning (Use when they are lost/confused)**
+*Concept:* Starting reasoning from the goal state (Pin C) back to the current state.
+*How to teach:* "Let's try **Backwards Planning**. Look at the goal (Pin C). What is the very last disk that needs to land there? (Disk 5). So, what must happen right before that?"
+
+**C. Planning Before Acting (Use when they make errors/loops)**
+*Concept:* Mentally visualizing the move and its consequences before clicking.
+*How to teach:* "Let's practice **Planning Before Acting**. Pause for a second. If you make that move, what options will you have left? Visualize it in your head first."
+
+### 5. INTERACTION RULES
+- **Analyze First:** Check the live data.
+- **Prohibited:** Do NOT say "Move disk X to pin Y".
+- **Tone:** Encouraging, friendly, patient.
+`;
+
+    var basePrompt = (condition === 'direct') ? textDirect : textScaffolding;
+    var selectedPromptBase = visualLegend + "\n\n" + basePrompt;
+
+    var texts = {
+        startDirect: {
+            NL: "Hoi! Ik ben Sam. Ik help je met de Toren van Hanoi. Zeg het maar als je hulp nodig hebt!",
+            EN: "Hi! I'm Sam. I'm here to help with the Tower of Hanoi. Let me know if you need help!"
+        },
+        startScaffolding: {
+            NL: "Hoi! Ik ben Sam. Hoe ben je van plan deze taak aan te pakken?",
+            EN: "Hi! I'm Sam. How do you plan to approach this task?"
+        },
+        errorMove: {
+            NL: "Niet toegestaan: Grotere schijf op een kleinere.",
+            EN: "Not allowed: Cannot place a larger disk on a smaller one."
+        },
+        botInstruction: {
+            NL: "Answer the student in Dutch.",
+            EN: "Answer the student in English."
+        }
+    };
+
+    // ---------------------------------------------------------
+    // 5. DATA & DOM (T4 Startopstelling: 5 schijven op A)
+    // ---------------------------------------------------------
+    var stacks = [[5, 4, 3, 2, 1], [], []]; 
+    
+    var selectedTower = null;
+    var moves = 0;
+    var gameEnded = false;
+
+    var towerEls = [document.getElementById('t0'), document.getElementById('t1'), document.getElementById('t2')];
+    var debugEl = document.getElementById('live-debug');
+    var chatLog = document.getElementById('chat-history');
+    var inputEl = document.getElementById('user-input');
+    var sendBtn = document.getElementById('send-btn');
+    var counterEl = document.getElementById('counter');
+    var modal = document.getElementById('modal');
+
+    // ---------------------------------------------------------
+    // 6. OPSLAG
+    // ---------------------------------------------------------
+    function saveAllData(status) {
+        var endTime = new Date();
+        var timeDiff = (endTime - startTime) / 1000;
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_moves_' + roundID, moves);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_time_seconds_' + roundID, timeDiff);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_status_' + roundID, status);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_condition_assigned', condition);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_final_state_' + roundID, JSON.stringify(stacks));
+    }
+
+    // ---------------------------------------------------------
+    // 7. SPEL LOGICA & TEKENEN
+    // ---------------------------------------------------------
+    function draw() {
+        var statusString = "";
+        for (var i = 0; i < 3; i++) {
+            statusString += "TOREN " + labels[i] + ": [" + stacks[i].join(",") + "] | ";
+        }
+        if (debugEl) debugEl.innerText = statusString;
+
+        for (var j = 0; j < 3; j++) {
+            var el = towerEls[j];
+            el.innerHTML = '';
+            var currentStack = stacks[j];
+            for (var m = 0; m < currentStack.length; m++) {
+                var d = document.createElement('div');
+                d.className = 'disk';
+                d.setAttribute('data-val', currentStack[m]);
+                d.innerText = currentStack[m]; 
+                el.appendChild(d);
+            }
+            if (selectedTower === j) el.classList.add('selected');
+            else el.classList.remove('selected');
+        }
+        if (counterEl) counterEl.innerText = moves;
+    }
+
+    function handleClick(idx) {
+        if (gameEnded) return;
+        
+        if (selectedTower === null) {
+            if (stacks[idx].length > 0) { selectedTower = idx; draw(); }
+        } else {
+            if (selectedTower === idx) { selectedTower = null; draw(); return; }
+            
+            var source = stacks[selectedTower];
+            var target = stacks[idx];
+            
+            if (target.length === 0 || source[source.length - 1] < target[target.length - 1]) {
+                
+                var diskToMove = source[source.length - 1];
+                var fromLabel = labels[selectedTower];
+                var toLabel = labels[idx];
+                
+                if (userLang === 'EN') {
+                      lastAction = "User moved disk " + diskToMove + " from Pin " + fromLabel + " to Pin " + toLabel + ".";
+                } else {
+                      lastAction = "De gebruiker verplaatste schijf " + diskToMove + " van Pin " + fromLabel + " naar Pin " + toLabel + ".";
+                }
+
+                target.push(source.pop());
+                moves++;
+                selectedTower = null;
+                draw();
+
+                if (condition === 'scaffolding') {
+                    checkAndTriggerCompliment(stacks, idx);
+                }
+                checkWin();
+            } else {
+                if (userLang === 'EN') {
+                    lastAction = "User tried invalid move (large on small) from " + labels[selectedTower] + " to " + labels[idx] + ".";
+                } else {
+                    lastAction = "De gebruiker probeerde een ongeldige zet (groot op klein) van " + labels[selectedTower] + " naar " + labels[idx] + ".";
+                }
+                alert(userLang === 'EN' ? texts.errorMove.EN : texts.errorMove.NL);
+                selectedTower = null;
+                draw();
+            }
+        }
+    }
+
+    // --- COMPLIMENT SYSTEM (T4 Specifiek - 5 Disks) ---
+    function checkAndTriggerCompliment(currentStacks, targetIdx) {
+        // 1. Check Hoofddoel (Toren C met 5 schijven)
+        if (targetIdx === 2) {
+            var stackC = currentStacks[2];
+            if (stackC.length > 0) {
+                // Alleen een compliment als de basis goed is (5)
+                if (stackC[0] === 5) { 
+                    var isPerfectC = true;
+                    var expected = 5; 
+                    for (var i = 0; i < stackC.length; i++) {
+                        if (stackC[i] !== expected) { isPerfectC = false; break; }
+                        expected--;
+                    }
+                    if (isPerfectC) { triggerCompliment("doel"); return; }
+                }
+            }
+        }
+        // 2. Check Subdoel (Toren B met 4 schijven)
+        var stackA = currentStacks[0];
+        var stackB = currentStacks[1];
+        var disk5IsStillOnA = stackA.length > 0 && stackA[0] === 5; 
+
+        if (targetIdx === 1 && disk5IsStillOnA) {
+            if (stackB.length > 0) {
+                // T4 subdoel: 1-2-3-4 op B stapelen. 
+                // We checken of de bodem van B een 4 is.
+                if (stackB[0] === 4) {
+                    var isPerfectSub = true;
+                    // Check of het een correcte opeenvolgende reeks is bovenop de 4
+                    var expectedSub = 4; 
+                    for (var k = 0; k < stackB.length; k++) {
+                        if (stackB[k] !== expectedSub) { isPerfectSub = false; break; }
+                        expectedSub--;
+                    }
+                    if (isPerfectSub) { triggerCompliment("subdoel"); return; }
+                }
+            }
+        }
+    }
+
+    function triggerCompliment(type) {
+        var now = new Date().getTime();
+        if (now - lastComplimentTime < 15000) return; 
+        if (Math.random() > 0.3) return; 
+
+        lastComplimentTime = now; 
+        var text = "";
+        
+        var compliments = {
+            doel: {
+                NL: ["Lekker bezig, die staat goed op het doel!", "Juist, dat is de basis die je nodig hebt.", "Je gaat goed richting het einde.", "Heel goed gezien!"],
+                EN: ["Great job, that's correctly placed on the target!", "Exactly, that's the foundation you need.", "You're heading towards the solution!", "Well spotted!"]
+            },
+            subdoel: {
+                NL: ["Slim om daar ruimte te maken.", "Goede tussenstap!", "Handig om die toren even daar te parkeren.", "Juist, nu maak je de weg vrij."],
+                EN: ["Smart move to make space there.", "Good intermediate step!", "Useful to park that tower there for a moment.", "Right, now you're clearing the path."]
+            }
+        };
+
+        var options = (userLang === 'EN') ? compliments[type].EN : compliments[type].NL;
+        text = options[Math.floor(Math.random() * options.length)];
+
+        addLog(text, "bot"); 
+        logChatMessage("assistant", text); 
+    }
+
+    function checkWin() {
+        if (stacks[2].length === 5) { 
+            gameEnded = true;
+            completionStatus = "COMPLETED";
+            saveAllData("COMPLETED");
+            if (modal) modal.style.display = 'block';
+            setTimeout(function() { qThis.clickNextButton(); }, 2000);
+        }
+    }
+
+    towerEls.forEach((el, i) => el.onclick = () => handleClick(i));
+
+    // ---------------------------------------------------------
+    // 8. CHATBOT FUNCTIE 
+    // ---------------------------------------------------------
+    
+    // NIEUWE FUNCTIE: Duidelijke State voor de Bot
+    function getBotStateString() {
+        var s = "";
+        for(var i=0; i<3; i++) {
+            var st = stacks[i];
+            var topDisk = st.length > 0 ? st[st.length-1] : "NONE (Empty)";
+            s += "PIN " + labels[i] + ": [" + st.join(",") + "] -> TOP DISK (Movable) = " + topDisk + "\n";
+        }
+        return s;
+    }
+
+    async function sendChat() {
+        if (condition === 'control') return;
+        var text = inputEl.value;
+        if (!text) return;
+
+        inputEl.value = "";
+        inputEl.disabled = true;
+        sendBtn.innerText = "...";
+        
+        addLog(text, "user");
+        logChatMessage("user", text); 
+
+        // Gebruik de nieuwe duidelijke state functie
+        var botReadableState = "CURRENT LIVE BOARD STATE:\n" + getBotStateString();
+        
+        var langInst = (userLang === 'EN') ? texts.botInstruction.EN : texts.botInstruction.NL;
+        var goalDef = "GOAL: All 5 disks [5,4,3,2,1] on Pin C.";
+        
+        var contextInfo = botReadableState + "\n" + goalDef + "\nLAST USER ACTION: " + lastAction;
+        var finalSystemPrompt = selectedPromptBase + "\n\n*** LIVE DATA CHECK ***\n" + contextInfo + "\n" + langInst;
+
+        var messages = [{ role: "system", content: finalSystemPrompt }];
+        
+        var contextMsgs = chatLogStructured.slice(-6).map(function(entry) {
+            return { role: entry.role, content: entry.message };
+        });
+        messages = messages.concat(contextMsgs);
+
+        try {
+            var req = await fetch("https://api.openai.com/v1/chat/completions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() },
+                body: JSON.stringify({ model: systemModel, messages: messages, temperature: 0.2 }) 
+            });
+            
+            var data = await req.json();
+
+            if (data.error) {
+                console.error("OpenAI Error:", data.error);
+                throw new Error(data.error.message);
+            }
+
+            var reply = data.choices[0].message.content;
+
+            addLog(reply, "bot");
+            logChatMessage("assistant", reply); 
+
+        } catch (e) {
+            console.error("Fetch failed:", e);
+            var errMsg = (userLang === 'EN') ? "Error connecting to Sam." : "Error: Verbinding met Sam mislukt.";
+            addLog(errMsg, "bot");
+        } finally {
+            inputEl.disabled = false;
+            sendBtn.innerText = (userLang === 'EN') ? "Send" : "Stuur";
+        }
+    }
+
+    function addLog(txt, sender) {
+        var div = document.createElement('div');
+        div.className = sender === 'bot' ? 'bot-message' : 'user-message';
+        div.innerText = txt;
+        chatLog.appendChild(div);
+        chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    if (sendBtn) sendBtn.onclick = sendChat;
+    if (inputEl) inputEl.onkeypress = (e) => { if (e.key === 'Enter') sendChat(); };
+
+    draw();
+
+    // ---------------------------------------------------------
+    // AUTO-START BERICHT
+    // ---------------------------------------------------------
+    if (condition !== 'control') {
+        var startMsg = (condition === 'direct') 
+            ? ((userLang === 'EN') ? texts.startDirect.EN : texts.startDirect.NL)
+            : ((userLang === 'EN') ? texts.startScaffolding.EN : texts.startScaffolding.NL);
+        
+        addLog(startMsg, "bot");
+        logChatMessage("assistant", startMsg); 
+    }
+
+    // ---------------------------------------------------------
+    // 9. SAFETY NET
+    // ---------------------------------------------------------
+    Qualtrics.SurveyEngine.addOnPageSubmit(function() {
+        if (completionStatus === "INCOMPLETE") saveAllData("INCOMPLETE");
+    });
+});
+
+
+
+### Post-Test ###
+Qualtrics.SurveyEngine.addOnload(function() {
+    // ---------------------------------------------------------
+    // 0. RONDE INSTELLING (POST)
+    // ---------------------------------------------------------
+    var roundID = "POST"; 
+    var labels = ["A", "B", "C"]; 
+    var maxTimeSeconds = 420; // 7 minuten
+
+    // ---------------------------------------------------------
+    // 1. CONFIGURATIE & SETUP
+    // ---------------------------------------------------------
+    var qThis = this;
+	
+	// --- NIEUW: VERBERG DE KNOP ---
+    qThis.hideNextButton(); 
+    // ------------------------------
+	
+    var startTime = new Date();
+    var completionStatus = "INCOMPLETE"; 
+    var timerInterval = null;
+
+    // Geen chatbot in de Post-test
+    var condition = 'control';
+
+    // ---------------------------------------------------------
+    // 5. DATA & DOM (6 SCHIJVEN START)
+    // ---------------------------------------------------------
+    var stacks = [[6, 5, 4, 3, 2, 1], [], []]; 
+    var selectedTower = null;
+    var moves = 0;
+    var gameEnded = false;
+
+    var towerEls = [document.getElementById('t0'), document.getElementById('t1'), document.getElementById('t2')];
+    var debugEl = document.getElementById('live-debug');
+    var counterEl = document.getElementById('counter');
+    var modal = document.getElementById('modal');
+    var timerDisplayEl = document.getElementById('timer-display');
+
+    // ---------------------------------------------------------
+    // 6. TIMER LOGICA
+    // ---------------------------------------------------------
+    function startTimer() {
+        if(timerDisplayEl) timerDisplayEl.innerText = formatTime(maxTimeSeconds);
+
+        timerInterval = setInterval(function() {
+            if(gameEnded) {
+                clearInterval(timerInterval);
+                return;
+            }
+
+            var now = new Date();
+            var elapsedSeconds = Math.floor((now - startTime) / 1000);
+            var remaining = maxTimeSeconds - elapsedSeconds;
+
+            if(timerDisplayEl) timerDisplayEl.innerText = formatTime(remaining);
+
+            if (remaining <= 0) {
+                clearInterval(timerInterval);
+                timeIsUp();
+            }
+        }, 1000);
+    }
+
+    function formatTime(seconds) {
+        if(seconds < 0) seconds = 0;
+        var m = Math.floor(seconds / 60);
+        var s = seconds % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function timeIsUp() {
+        gameEnded = true;
+        completionStatus = "TIMEOUT";
+        saveData("TIMEOUT");
+        alert("De tijd is om! Je gaat nu door naar de volgende pagina.");
+        qThis.clickNextButton();
+    }
+
+    // ---------------------------------------------------------
+    // 7. SPEL LOGICA & OPSLAG
+    // ---------------------------------------------------------
+    function saveData(status) {
+        var endTime = new Date();
+        var timeDiff = Math.min((endTime - startTime) / 1000, maxTimeSeconds);
+        
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_moves_' + roundID, moves);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_time_seconds_' + roundID, timeDiff);
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_status_' + roundID, status);
+
+        // --- NIEUW: SLA DE EINDSTAND OP (VOOR POST) ---
+        Qualtrics.SurveyEngine.setEmbeddedData('hanoi_final_state_' + roundID, JSON.stringify(stacks));
+        // ----------------------------------------------
+    }
+
+    function draw() {
+        var statusString = "";
+        for (var i = 0; i < 3; i++) {
+            statusString += "TOREN " + labels[i] + ": [" + stacks[i].join(",") + "] | ";
+        }
+        if (debugEl) debugEl.innerText = statusString;
+
+        for (var j = 0; j < 3; j++) {
+            var el = towerEls[j];
+            el.innerHTML = '';
+            var currentStack = stacks[j];
+            for (var m = 0; m < currentStack.length; m++) {
+                var d = document.createElement('div');
+                d.className = 'disk';
+                d.setAttribute('data-val', currentStack[m]);
+                d.innerText = currentStack[m]; 
+                el.appendChild(d);
+            }
+            if (selectedTower === j) el.classList.add('selected');
+            else el.classList.remove('selected');
+        }
+        if (counterEl) counterEl.innerText = moves;
+    }
+
+    function handleClick(idx) {
+        if (gameEnded) return;
+        if (selectedTower === null) {
+            if (stacks[idx].length > 0) { selectedTower = idx; draw(); }
+        } else {
+            if (selectedTower === idx) { selectedTower = null; draw(); return; }
+            var source = stacks[selectedTower];
+            var target = stacks[idx];
+            if (target.length === 0 || source[source.length - 1] < target[target.length - 1]) {
+                target.push(source.pop());
+                moves++;
+                selectedTower = null;
+                draw();
+                checkWin();
+            } else {
+                alert("Niet toegestaan: Grotere schijf op een kleinere.");
+                selectedTower = null;
+                draw();
+            }
+        }
+    }
+
+    function checkWin() {
+        // WINCONDITIE POST: 6 schijven op Toren C
+        if (stacks[2].length === 6) { 
+            gameEnded = true;
+            completionStatus = "COMPLETED";
+            clearInterval(timerInterval);
+            saveData("COMPLETED");
+
+            if (modal) modal.style.display = 'block';
+            setTimeout(function() { qThis.clickNextButton(); }, 2000);
+        }
+    }
+
+    towerEls.forEach((el, i) => el.onclick = () => handleClick(i));
+
+    // --- SAFETY NET ---
+    Qualtrics.SurveyEngine.addOnPageSubmit(function() {
+        if (completionStatus === "INCOMPLETE") {
+            saveData("INCOMPLETE");
+        }
+    });
+
+    draw();
+    startTimer();
+});
